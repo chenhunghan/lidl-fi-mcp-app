@@ -1,0 +1,13 @@
+# Changelog
+
+## 0.1.0 (2026-12-23)
+
+
+### Features
+
+* ask your own assistant about your own Lidl Plus receipts, coupons and offers ([2f606db](https://github.com/chenhunghan/lidl-fi-mcp-app/commit/2f606db7c6ee11b42805273284beaf370da90c16))
+
+
+### Bug Fixes
+
+* refuse an answer that's too long, not take its start for all of it ([#2](https://github.com/chenhunghan/lidl-fi-mcp-app/issues/2)) ([e54ed9f](https://github.com/chenhunghan/lidl-fi-mcp-app/commit/e54ed9f6a5cd02a3fe44a7e64185bac14dbc1227))
