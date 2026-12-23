@@ -199,9 +199,16 @@ describe("leaving Lidl alone", () => {
     const { fake, folder } = await signedIn();
     const [one, two] = [1, 2].map(() => new Lidl(openStore(folder), thisComputer(folder), { gapMs: 300 }));
     await Promise.all([one!.tickets(1), two!.tickets(1), one!.homeStore()]);
-    const times = fake.heard.map((h) => h.at);
-    expect(times).toHaveLength(4);
-    for (const [i, at] of times.entries()) if (i) expect(at - times[i - 1]!).toBeGreaterThanOrEqual(200);
+    // As noted right before each was sent: how long one takes to arrive says nothing about the pause
+    const db = new DatabaseSync(join(folder, "data.sqlite"));
+    const sent = db.prepare("SELECT at FROM requests ORDER BY at").all().map((row) => Number(row["at"]));
+    db.close();
+    expect([sent.length, fake.heard.length]).toEqual([4, 4]);
+    for (const [i, at] of sent.entries()) {
+      // A timer may end a little early
+      if (i) expect(at - sent[i - 1]!).toBeGreaterThanOrEqual(295);
+      expect(fake.heard[i]!.at).toBeGreaterThanOrEqual(at);
+    }
   });
 
   test("when a receipt came while it waited to ask for it, also if it may not ask now", async () => {
