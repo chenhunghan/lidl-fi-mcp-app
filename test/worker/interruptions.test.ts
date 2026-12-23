@@ -55,9 +55,8 @@ describe("renewing the sign-in at Lidl", () => {
     let ended: Promise<void> | undefined;
     at.lidl.after = async (h) => {
       if (!RENEWAL(h) || ended) return undefined;
-      ended = at.restart();
-      // It's gone long before this
-      await pause(1000);
+      // The answer comes when it's gone
+      await (ended = at.restart());
       return "hang up";
     };
     void ask("lidl_offers").catch(() => undefined);
@@ -77,9 +76,8 @@ describe("reading the receipts in the background", () => {
     let ended: Promise<void> | undefined;
     at.lidl.instead = async (h) => {
       if (!RECEIPT.test(h.path) || ended || receipts(at).length < 2) return undefined;
-      ended = at.restart();
-      // It's gone long before this
-      await pause(1000);
+      // The answer comes when it's gone
+      await (ended = at.restart());
       return "hang up";
     };
     void ask("lidl_receipts").catch(() => undefined);
