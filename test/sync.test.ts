@@ -19,15 +19,25 @@ async function syncing(options: SyncOptions = {}) {
   return { ...parts, make, sync: make() };
 }
 const details = /^\/api\/v3\/FI\/tickets\//;
+/** Waits until nobody reads receipts in the background any more: a question can be answered before that */
+const quiet = (folder: string) =>
+  until("the download to end", () => {
+    const lock = tryLock(join(folder, "download.lock"));
+    lock?.release();
+    return lock;
+  });
 
 describe("getting the receipts", () => {
   test("asks for each only once, however often and by however many", async () => {
-    const { fake, store, sync, make } = await syncing();
+    const { fake, folder, store, sync, make } = await syncing();
     await sync.contents();
     expect(store.counts(OWNER)).toEqual({ all: 3, fetched: 3, given: 0 });
     expect(sync.missing(["", "9999"])).toEqual([]);
+    await quiet(folder);
     await sync.contents();
+    await quiet(folder);
     await make().contents();
+    await quiet(folder);
     expect(fake.asked(details)).toHaveLength(3);
     // The list stays fresh for some minutes
     expect(fake.asked(/v2\/FI\/tickets/)).toHaveLength(1);
@@ -46,8 +56,10 @@ describe("getting the receipts", () => {
     const { fake, store, sync } = await syncing();
     fake.visits[0]!.at = "2025-12-15 19:02";
     fake.visits[1]!.at = "2024-02-02 10:00";
+    const go = fake.hold(details);
     await sync.list();
     expect(store.receipts(OWNER).map((r) => r.at)).toEqual(["2025-12-15 17:02", "2025-12-18 18:40", "2025-12-20 00:30"]);
+    go();
     await sync.contents();
     expect(store.receipts(OWNER).map((r) => r.at)).toEqual(["2025-12-15 19:02", "2025-12-18 18:40", "2025-12-20 00:30"]);
     // The next look at the list doesn't bring Lidl's time back
@@ -131,31 +143,34 @@ describe("getting the receipts", () => {
     expect(sync.missing()).toEqual([]);
   });
 
-  test("the days someone asks about come first", async () => {
+  test("the days someone asks about come first, and their answer waits for no others", async () => {
     const { fake, store, make } = await syncing();
     fake.visits = longHistory(30, 1);
-    const [old] = [fake.visits.at(-1)!.date.slice(0, 10)];
-    const sync = make({ gapMs: 5 });
+    const { id, date } = fake.visits.at(-1)!;
+    const old = date.slice(0, 10);
+    fake.hold(new RegExp(`/tickets/(?!${id})`));
+    const sync = make({ waitMs: Infinity });
     await sync.contents(old, old);
     expect(store.counts(OWNER, old, old)).toMatchObject({ all: 1, fetched: 1 });
-    expect(fake.asked(details).length).toBeLessThan(6);
+    expect(store.counts(OWNER)).toMatchObject({ all: 30, fetched: 1 });
+    // Nor has it waited until the next one was given up
+    expect(sync.missing([old, old])).toEqual([]);
   });
 
   test("two assistants share the work, and one goes on when the other ends", async () => {
     const { fake, folder, store, make } = await syncing();
     fake.visits = longHistory(10, 1);
-    const [one, two] = [make({ gapMs: 40 }), make({ gapMs: 40 })];
-    const [first, second] = [one.contents(), two.contents()];
-    await until("some receipts", () => store.counts(OWNER).fetched >= 3);
+    const [one, two] = [make(), make()];
+    const go = fake.hold(details);
+    const first = one.contents();
+    await until("the first receipt", () => fake.asked(details).length);
+    const second = two.contents();
     one.stop();
+    go();
     await Promise.all([first, second]);
     expect(store.counts(OWNER).fetched).toBe(10);
+    await quiet(folder);
     expect(fake.asked(details)).toHaveLength(10);
-    await until("the lock to be free", () => {
-      const lock = tryLock(join(folder, "download.lock"));
-      lock?.release();
-      return lock;
-    });
   });
 
   test("doesn't wait longer than a question can, and says what's missing", async () => {
@@ -184,7 +199,7 @@ describe("getting the receipts", () => {
 
 describe("when something is wrong", () => {
   test("one odd receipt doesn't stop the others, and is tried again only a day later, three times", async () => {
-    const { fake, store, make } = await syncing();
+    const { fake, folder, store, make } = await syncing();
     const odd = fake.visits[1]!.id;
     fake.instead = (h) => (h.path.endsWith(odd) ? { status: 500 } : undefined);
     for (let i = 0; i < 3; i++) await make().contents();
@@ -195,6 +210,7 @@ describe("when something is wrong", () => {
     const sync = make();
     await sync.contents();
     expect(sync.missing(["", "9999"])).toEqual(["1 of these receipts couldn't be read from Lidl."]);
+    await quiet(folder);
     expect(fake.asked(new RegExp(odd))).toHaveLength(1);
   });
 
@@ -234,11 +250,8 @@ describe("when something is wrong", () => {
       return undefined;
     };
     await make().contents().catch(() => undefined);
-    await until("the download to end", () => {
-      const lock = tryLock(join(folder, "download.lock"));
-      lock?.release();
-      return deleted && lock;
-    });
+    await quiet(folder);
+    expect(deleted).toBeGreaterThan(0);
     expect(store.counts(OWNER)).toEqual({ all: 0, fetched: 0, given: 0 });
     expect(onDisk(folder)).not.toMatch(/Banaani|Kahvi|Kuvitelma|Mielikuvitus|Juustot|2300601012025|refresh-/);
   });
@@ -296,9 +309,11 @@ describe("when something is wrong", () => {
 });
 
 test("coupons are looked at once a day, so they can be remembered", async () => {
-  const { fake, store, sync, make } = await syncing();
+  const { fake, folder, store, sync, make } = await syncing();
   await sync.contents();
+  await quiet(folder);
   await make().contents();
+  await quiet(folder);
   expect(fake.asked(/promotionslist/)).toHaveLength(1);
   expect(fake.asked(/promotionslist/)[0]?.headers["store-id"]).toBe("FI0601");
   expect(store.coupons(OWNER).map((c) => [c.title, c.everActive])).toEqual([["Kahvit", false], ["Juustot", true]]);
@@ -311,7 +326,7 @@ describe("in short runs, as on Cloudflare", () => {
     parts.fake.visits = longHistory(visits, 1);
     const asked: number[] = [];
     let wanted = 0;
-    const make = () => parts.make({ waitMs: 200, runs: { pages: 2, receipts: 4, wake: () => void wanted++ } });
+    const make = () => parts.make({ runs: { pages: 2, receipts: 4, wake: () => void wanted++ } });
     const runs = async () => {
       for (let i = 0; wanted && i < 100; i++) {
         wanted = 0;

@@ -88,6 +88,18 @@ export class FakeLidl {
     this.server?.close();
   }
 
+  /** Keeps back the answers to these requests until the test calls what this returns */
+  hold(path: RegExp): () => void {
+    const { instead } = this;
+    let go = () => {};
+    const open = new Promise<void>((done) => (go = done));
+    this.instead = async (h) => {
+      if (path.test(h.path)) await open;
+      return instead(h);
+    };
+    return go;
+  }
+
   /** Requests, without those for signing in */
   asked = (path?: RegExp): Heard[] => this.heard.filter((h) => h.host !== "accounts.lidl.com" && (!path || path.test(h.path)));
 
