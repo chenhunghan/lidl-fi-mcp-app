@@ -37,7 +37,7 @@ This is new. With a real Finnish account, this was seen to work in December 2026
 - **On a computer:** signing in, and reading receipts, coupons and offers.
 - **On Cloudflare:** signing in on a Mac with the line for Terminal, and asking from an assistant. That was once, on 23 December 2026. Lidl could still begin to refuse requests from Cloudflare.
 
-**Activating a coupon** wasn't tried yet, in either way. What else nobody knows is in [docs/STATUS.md](docs/STATUS.md).
+Not tried yet: **activating a coupon**, in either way. What else nobody knows is in [docs/STATUS.md](docs/STATUS.md).
 
 ## Two ways to run it
 
