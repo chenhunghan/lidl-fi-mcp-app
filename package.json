@@ -1,0 +1,69 @@
+{
+  "name": "lidl-fi-mcp-app",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Ask your own AI assistant about your own Lidl Plus receipts, coupons and offers in Finland, with an MCP server on your own computer or your own Cloudflare Worker. Unofficial, not connected to Lidl.",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "lidl-plus",
+    "finland",
+    "receipts"
+  ],
+  "homepage": "https://github.com/chenhunghan/lidl-fi-mcp-app#readme",
+  "bugs": "https://github.com/chenhunghan/lidl-fi-mcp-app/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/chenhunghan/lidl-fi-mcp-app.git"
+  },
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "lidl-fi-mcp-app": "dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "node scripts/update-bootstrap.mjs && wrangler deploy --var \"UPDATES_OFF:$(node scripts/update-bootstrap.mjs --var)\"",
+    "check": "tsc",
+    "test": "vitest run",
+    "build:check": "wrangler deploy --dry-run --outdir .wrangler/check",
+    "build:local": "node scripts/build.mjs",
+    "sign-in": "npm run -s build:local && node dist/index.js sign-in",
+    "probe": "npm run -s build:local && node dist/index.js probe"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-oauth-provider": "1.5.0",
+    "@cloudflare/workers-types": "5.20261217.1",
+    "@modelcontextprotocol/client": "2.6.0",
+    "@modelcontextprotocol/server": "2.6.0",
+    "@types/node": "26.6.12",
+    "axe-core": "4.14.1",
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261217.1",
+    "parse5": "8.1.1",
+    "playwright": "1.66.1",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.177.0",
+    "zod": "4.6.7"
+  },
+  "allowScripts": {
+    "workerd@1.20261217.1": true
+  },
+  "cloudflare": {
+    "bindings": {
+      "OAUTH_KV": {
+        "description": "Leave as-is: Cloudflare creates this automatically for sign-in."
+      },
+      "OWNER_PIN": {
+        "description": "The only thing you need to enter. Choose a new PIN only you know, at least 4 characters. It isn't your Lidl password. You enter it when you connect an AI assistant."
+      }
+    }
+  }
+}

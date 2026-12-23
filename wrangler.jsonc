@@ -1,0 +1,22 @@
+// The server in a person's own Cloudflare account.
+// Copies made by the Deploy button get resource IDs written into this file: change it rarely.
+// Never rename the bindings or the Durable Object class; migrations are append-only.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "lidl-fi-mcp-app",
+  "main": "src/worker/index.ts",
+  // Said here, because the Deploy button can leave it off, and then the server has no address
+  "workers_dev": true,
+  // docs/update-lidl-fi-mcp-app.yml fills the link that turns on updates
+  "rules": [{ "type": "Text", "globs": ["**/*.yml"], "fallthrough": true }],
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // Kept in the EU (src/worker/env.ts), and the requests to Lidl leave from there too
+  "durable_objects": { "bindings": [{ "name": "LIDL", "class_name": "LidlPlus" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LidlPlus"] }],
+  // The connected assistants. No id: Cloudflare makes one on the first deploy
+  "kv_namespaces": [{ "binding": "OAUTH_KV" }],
+  // Receipts are private: Cloudflare keeps no logs of this Worker
+  "observability": { "enabled": false, "logs": { "enabled": false, "invocation_logs": false } },
+  "upload_source_maps": false
+}
