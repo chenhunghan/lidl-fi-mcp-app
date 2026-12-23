@@ -1,5 +1,5 @@
 /** The sign-in pages, in Finnish and English. Those on Cloudflare share the way by hand and the last pages (worker/lidl-pages.ts). */
-import { ask, field, type Language, page } from "../html.js";
+import { ask, field, type Language, page, takesLong } from "../html.js";
 
 export const TERMS_URL = "https://www.lidl.fi/c/osallistumisehdot-lidl-plus/s10021544";
 
@@ -34,6 +34,8 @@ export const WORDS = {
     page: "Lidl's sign-in page",
     address: "The address you copied",
     finish: "Finish",
+    signingIn: "Signing in…",
+    stillSigningIn: "Still signing in. It's taking longer than usual.",
     notThat: "That isn't it. The right one starts with com.lidlplus.app.",
     older: "That's from an earlier try. Sign in again.",
     failed: "Lidl didn't accept the sign-in",
@@ -70,6 +72,8 @@ export const WORDS = {
     page: "Lidlin kirjautumissivu",
     address: "Kopioimasi osoite",
     finish: "Valmis",
+    signingIn: "Kirjaudutaan…",
+    stillSigningIn: "Kirjaudutaan vielä. Tämä kestää tavallista pidempään.",
     notThat: "Tämä ei ole se. Oikean alussa lukee com.lidlplus.app.",
     older: "Tämä on aiemmasta yrityksestä. Kirjaudu uudelleen.",
     failed: "Lidl ei hyväksynyt kirjautumista",
@@ -107,7 +111,7 @@ export function byHandPage(language: Language, links: Links, wrong?: "notThat" |
     language,
     title: w.handTitle,
     ...(wrong && { error: w[wrong], status: 400 }),
-    body: `<ol>${steps}</ol><form method="post" action="${links.byHand}">${field("address", w.address, wrong !== undefined)}<div class="end"><button class="go">${w.finish}</button></div></form>`,
+    body: `<ol>${steps}</ol><form method="post" action="${links.byHand}">${field("address", w.address, wrong !== undefined)}<div class="end"><button class="go"${takesLong(w.signingIn, w.stillSigningIn)}>${w.finish}</button></div></form>`,
   });
 }
 

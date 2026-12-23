@@ -44,7 +44,7 @@ Everything is in `~/.lidl-fi-mcp-app` (another folder with `LIDL_FI_MCP_APP_DIR`
 - The tokens aren't encrypted: any program that runs as you can read them, as with your browser's cookies. Someone who has them can read your receipts and use your account.
 - What's deleted is overwritten in the file. Copies in your backups stay.
 - On a Mac, a small app called "Finish sign-in" takes the address at the end. The program makes it when you start signing in and removes it when you're done, or at its next start if it was stopped in between. Meanwhile it's the app that opens `com.lidlplus.app:` addresses. The address is on the disk for a fraction of a second.
-- The program's own pages are served on `127.0.0.1` only, with a secret in the address, a check of the `Host` and `Origin` headers, no scripts, and nothing from elsewhere.
+- The program's own pages are served on `127.0.0.1` only, with a secret in the address, a check of the `Host` and `Origin` headers, and nothing from elsewhere. Their one script, allowed by its hash, only shows that a pressed button's answer is on its way.
 
 ## On Cloudflare
 

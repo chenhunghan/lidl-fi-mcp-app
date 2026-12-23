@@ -6,7 +6,8 @@
  */
 import updateWorkflow from "../../docs/update-lidl-fi-mcp-app.yml";
 import { prefilledUrl, TEMPLATE_PATH, WORKFLOW_PATH } from "../../scripts/update-link.mjs";
-import { ask, escapeHtml, type Language, pick, TICK } from "../html.js";
+import { ask, escapeHtml, type Language, pick, takesLong, TICK } from "../html.js";
+import { WORDS as SIGN_IN } from "../signin/pages.js";
 import { assistantAt } from "./assistants.js";
 import { forgotPin, pinInput, pinProblem } from "./authorize.js";
 import { type Env, keysOf, mine } from "./env.js";
@@ -58,11 +59,14 @@ async function enter(request: Request, v: View, form: FormData): Promise<Respons
 }
 
 function pinPage(v: View, to: string, refused?: Exclude<PinAnswer, { ok: true }>): Response {
-  const { env, w } = v;
+  const { env, language, w } = v;
+  // The end of a sign-in, whose PIN had run out meanwhile: the next page comes when Lidl has answered
+  const finishes = to.startsWith("/lidl/back");
+  const signIn = SIGN_IN[language];
   return v.show({
     title: w.enterPin,
     ...(refused && { error: pinProblem(v, refused), status: 400 }),
-    body: `<p>${to.startsWith("/lidl") ? w.thenLidl : w.thenSettings}</p><form method="post" action="/settings"><input type="hidden" name="to" value="${escapeHtml(OWN.test(to) ? to : "/settings")}">${pinInput(env, w.pin, refused)}<div class="end"><button class="go">${w.next}</button>${refused ? forgotPin(v) : ""}</div></form>`,
+    body: `<p>${to.startsWith("/lidl") ? w.thenLidl : w.thenSettings}</p><form method="post" action="/settings"><input type="hidden" name="to" value="${escapeHtml(OWN.test(to) ? to : "/settings")}">${pinInput(env, w.pin, refused)}<div class="end"><button class="go"${finishes ? takesLong(signIn.signingIn, signIn.stillSigningIn) : ""}>${w.next}</button>${refused ? forgotPin(v) : ""}</div></form>`,
   });
 }
 

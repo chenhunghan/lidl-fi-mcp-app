@@ -2,7 +2,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { Client, type ClientOptions, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { Miniflare, type MiniflareOptions } from "miniflare";
 import { unstable_readConfig } from "wrangler";
 import { FakeLidl } from "../emulator/lidl.js";
@@ -13,11 +13,23 @@ export const PIN = "2468";
 export const CLAUDE = "https://claude.ai/api/mcp/auth_callback";
 const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15";
 
-export async function server({ bindings = {}, folder = temporaryFolder() }: { bindings?: Record<string, string>; folder?: string } = {}) {
+/** The server's own module, around whose object is one that says in `X-Got` which headers it was given */
+const telling = (object: string) => `import server, { ${object} as Real } from "./index.js";
+export default server;
+export class ${object} extends Real {
+  async fetch(request) {
+    const { status, body, headers } = await super.fetch(request);
+    return new Response(body, { status, headers: { ...Object.fromEntries(headers), "X-Got": JSON.stringify(Object.fromEntries(request.headers)) } });
+  }
+}`;
+
+export async function server({ bindings = {}, folder = temporaryFolder(), tells = false }: { bindings?: Record<string, string>; folder?: string; tells?: boolean } = {}) {
   const lidl = new FakeLidl();
   /** Whatever it writes to its log */
   const logs: string[] = [];
   const config = unstable_readConfig({ config: "wrangler.jsonc" });
+  const modules = Object.fromEntries(readdirSync(WORKER).flatMap((f) => (/\.(js|yml)$/.test(f) ? [[f, { type: f.endsWith(".js") ? "esm" : "text", contents: readFileSync(join(WORKER, f), "utf8") }]] : [])));
+  if (tells) modules["telling.js"] = { type: "esm", contents: telling(config.durable_objects.bindings[0]!.class_name) };
   const options = {
     host: "127.0.0.1",
     port: 0,
@@ -29,7 +41,7 @@ export async function server({ bindings = {}, folder = temporaryFolder() }: { bi
           name: config.name!,
           compatibilityDate: config.compatibility_date!,
           compatibilityFlags: config.compatibility_flags,
-          manifest: { mainModule: "index.js", modulesRoot: WORKER, modules: Object.fromEntries(readdirSync(WORKER).flatMap((f) => (/\.(js|yml)$/.test(f) ? [[f, { type: f.endsWith(".js") ? "esm" : "text", contents: readFileSync(join(WORKER, f), "utf8") }]] : []))) },
+          manifest: { mainModule: tells ? "telling.js" : "index.js", modulesRoot: WORKER, modules },
           env: {
             ...Object.fromEntries(Object.entries({ OWNER_PIN: PIN, ...bindings }).map(([name, value]) => [name, { type: "text", value }])),
             ...Object.fromEntries(config.kv_namespaces.map((k) => [k.binding, { type: "kv", id: k.binding }])),
@@ -86,9 +98,9 @@ export async function server({ bindings = {}, folder = temporaryFolder() }: { bi
     const code = new URL(/url=([^"]+)"/.exec(done)![1]!.replaceAll("&#38;", "&")).searchParams.get("code")!;
     return { ...(await app.exchange(code)), renew: app.renew };
   };
-  const assistant = async (token?: string) => {
+  const assistant = async (token?: string, options?: ClientOptions) => {
     const access = token ?? (await connect()).access_token;
-    const client = new Client({ name: "test", version: "1" });
+    const client = new Client({ name: "test", version: "1" }, options);
     await client.connect(new StreamableHTTPClientTransport(new URL("/mcp", origin), { requestInit: { headers: { Authorization: `Bearer ${access}` } } }));
     later(() => client.close().catch(() => undefined));
     return client;

@@ -60,5 +60,6 @@ On Cloudflare (`src/worker`):
 - Tests stay on this computer (`test/support/offline.mjs` for Node.js, `--host-resolver-rules` for the browser, whose routes don't stop redirects), and wait for a result, not for a time. They never claim `com.lidlplus.app`: the helpers' tests use schemes of their own.
 - Each rule has a test that fails without it.
 - Pages: one question, few words, Finnish and English, WCAG 2.2 AA.
+- A pressed button says that its answer is on its way (`BUSY_SCRIPT` in `src/html.ts`, on every page with a form). One that waits for Lidl has words of its own: `takesLong`. Every form must work without the script.
 - Exact versions in package.json, the newest MCP SDK.
 - Comments only for a why that isn't obvious. Conventional commits: release-please makes the releases from them.
