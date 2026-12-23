@@ -20,6 +20,9 @@ export type Outcome = "done" | "failed" | "refused";
 /** `not-that`: something else was pasted; `older`: from another try; `none`: nothing is open */
 export type Answer = Outcome | "not-that" | "older" | "none";
 
+/** What the person opens on a computer. While nothing is saved, the plain address leads there too, and it's easier to type. */
+export const signInAddress = (origin: string, saved: boolean): string => (saved ? `${origin}/lidl` : origin);
+
 interface Open extends Secrets {
   until: number;
   /** Hash of the code that came back. A code is good once, so it's noted before it's sent */

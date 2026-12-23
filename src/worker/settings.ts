@@ -31,7 +31,7 @@ export async function ownPages(request: Request, env: Env): Promise<Response> {
   if (form && !ours(request)) return v.show({ title: v.w.startAgain, status: 403, body: `<p>${v.w.nothingChanged}</p><div class="end">${goLink("/settings", v.w.openSettings)}</div>` });
 
   if (form?.has("pin")) return enter(request, v, form);
-  if (!(await isOpen(request, env))) return isLidl && !form && isPhone(request) ? onComputer(v, url.origin) : pinPage(v, `${url.pathname}${url.search}`);
+  if (!(await isOpen(request, env))) return isLidl && !form && isPhone(request) ? onComputer(v, url.origin, (await mine(env).state()).saved) : pinPage(v, `${url.pathname}${url.search}`);
   return isLidl ? lidlPages(request, v, form) : settings(v, url.searchParams, form);
 }
 
@@ -140,7 +140,7 @@ interface App {
   since: number;
 }
 
-async function connected({ env, w }: View): Promise<App[]> {
+export async function connected({ env, w }: View): Promise<App[]> {
   const grants: Awaited<ReturnType<Env["OAUTH_PROVIDER"]["listUserGrants"]>>["items"] = [];
   let cursor: string | undefined;
   do {

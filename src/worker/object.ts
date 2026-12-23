@@ -14,7 +14,7 @@ import { Sync } from "../sync.js";
 import { type Env, keysOf, newKey } from "./env.js";
 import { fetchOnce } from "./fetch-once.js";
 import { type Connecting, Vault } from "./vault.js";
-import { type Answer, WayIn } from "./way-in.js";
+import { type Answer, signInAddress, WayIn } from "./way-in.js";
 
 /** Which assistant asks, added by index.ts once the sign-in was checked */
 export const GRANT = "X-Connected";
@@ -108,7 +108,7 @@ export class LidlPlus extends DurableObject<Env> {
     const signIn = {
       does: "Gives the address of a page on this server, where the person signs in to Lidl themselves. That has to be done on a computer, once.",
       tell: async () =>
-        `The person has to open this address on a computer, not on a phone: ${new URL(request.url).origin}/lidl\nThey enter the PIN of this server there, and sign in on Lidl's own page. It says when it's done. Then ask again. Never ask for the PIN in the chat either.`,
+        `The person has to open this address on a computer, not on a phone: ${signInAddress(new URL(request.url).origin, parts.store.account() !== undefined)}\nThey enter the PIN of this server there, and sign in on Lidl's own page. It says when it's done. Then ask again. Never ask for the PIN in the chat either.`,
     };
     return this.finish(createMcpHandler(() => createServer({ ...parts, signIn }), { logger: QUIET }).fetch(request));
   }

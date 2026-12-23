@@ -4,9 +4,9 @@ import { RETURN_SCHEME } from "../lidl/auth.js";
 import { byHandPage, failedPage, refusedPage, stoppedPage } from "../signin/pages.js";
 import { mine } from "./env.js";
 import { macLine } from "./mac.js";
-import { press } from "./settings.js";
+import { connected, press } from "./settings.js";
 import { goLink, quietLink, type View } from "./view.js";
-import type { Answer } from "./way-in.js";
+import { type Answer, signInAddress } from "./way-in.js";
 
 const LINKS = { start: "/lidl?show=start", lidl: "/lidl/go", byHand: "/lidl/back" };
 
@@ -14,15 +14,15 @@ export const isPhone = (request: Request): boolean => request.headers.get("Sec-C
 const isMac = (request: Request): boolean => /Macintosh/.test(request.headers.get("User-Agent") ?? "");
 
 /** Signing in can't end on a phone, so this comes before the PIN. Signing out and deleting work there. */
-export const onComputer = ({ show, w }: View, origin: string): Response =>
-  show({ title: w.computerFirst, body: `<p>${w.computerWhy}</p><p class="say">${escapeHtml(origin)}/lidl</p><div class="end">${quietLink("/", w.connectOne)}</div>` });
+export const onComputer = ({ show, w }: View, origin: string, saved: boolean): Response =>
+  show({ title: w.computerFirst, body: `<p>${w.computerWhy}</p><p class="say">${escapeHtml(signInAddress(origin, saved))}</p>${saved ? `<div class="end">${quietLink("/", w.connectOne)}</div>` : ""}` });
 
 export async function lidlPages(request: Request, v: View, form: FormData | undefined): Promise<Response> {
   const { pathname, search, searchParams, origin } = new URL(request.url);
   const { env, language, w } = v;
   const show = searchParams.get("show");
   const { signedIn, saved } = await mine(env).state();
-  if (!form && isPhone(request) && (pathname !== "/lidl" || !saved || show === "start")) return onComputer(v, origin);
+  if (!form && isPhone(request) && (pathname !== "/lidl" || !saved || show === "start")) return onComputer(v, origin, saved);
   if (pathname === "/lidl/go") {
     const address = await mine(env).lidlAddress();
     return address ? new Response(null, { status: 302, headers: { Location: address, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } }) : noneOpen(v);
@@ -85,10 +85,11 @@ const readyPage = ({ show, w }: View): Response =>
 
 const noneOpen = ({ show, w }: View): Response => show({ title: w.noneOpen, status: 409, body: `<p>${w.noneOpenMore}</p><div class="end">${goLink("/lidl", w.startAgain)}</div>` });
 
-function ended(v: View, answer: Answer, pasted: boolean): Response {
+async function ended(v: View, answer: Answer, pasted: boolean): Promise<Response> {
   const { language, w } = v;
   switch (answer) {
     case "done":
+      if (!(await connected(v)).length) return v.show({ title: w.done, above: TICK, body: `<p>${w.doneNext}</p><div class="end">${goLink("/", w.connectOne)}</div>` });
       return v.show({ title: w.done, above: TICK, body: `<p>${w.doneMore}</p><p class="say">${w.example}</p><div class="end">${quietLink("/", w.connectOne)}</div>` });
     case "failed":
       return failedPage(language, LINKS);
