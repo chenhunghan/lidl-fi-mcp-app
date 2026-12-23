@@ -135,7 +135,7 @@ This is one, unofficial, for accounts in Finland. Read [what Lidl's terms say](#
 
 ### How do I ask Claude or ChatGPT about my Lidl receipts?
 
-When you've decided to use it, set this server up, add it to your assistant, and ask *"How much do we spend at Lidl each month?"*. Claude Desktop and Claude Code can use it [on your own computer](#on-your-own-computer). ChatGPT, Muse, and Claude on the web or your phone need it [on Cloudflare](#on-cloudflare), which hasn't been tried with a real account yet.
+When you've decided to use it, set this server up, add it to your assistant, and ask *"How much do we spend at Lidl each month?"*. Claude Desktop and Claude Code can use it [on your own computer](#on-your-own-computer). ChatGPT, Muse, and Claude on the web or your phone need it [on Cloudflare](#on-cloudflare).
 
 ## Development
 
