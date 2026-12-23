@@ -1,6 +1,6 @@
-# lidl-fi-mcp-app
+# lidl-fi-mcp-app: an MCP server for Lidl Plus in Finland
 
-Ask your own AI assistant about your own Lidl Plus account in Finland:
+Ask Claude, ChatGPT, Muse or another AI assistant about your own Lidl Plus receipts, coupons and offers in Finland, with a free MCP server that you run yourself. For example:
 
 - What did I buy last week?
 - How much do we spend at Lidl each month, and in which stores?
@@ -11,6 +11,8 @@ Ask your own AI assistant about your own Lidl Plus account in Finland:
 - What's on offer in my store this week?
 
 > **Unofficial.** It isn't from Lidl, and Lidl hasn't approved it. Read the next part before you use it.
+
+**Suomeksi:** Kysy tekoälyavustajaltasi, kuten ChatGPT:ltä tai Claudelta, omista Lidl Plus -kuiteistasi, kupongeistasi ja tarjouksista. Palvelin on maksuton, ja otat sen itse käyttöön omalla Cloudflare-tililläsi tai tietokoneellasi. Epävirallinen: se ei ole Lidlin tekemä eikä hyväksymä. Lidl Plussan ehdot kieltävät antamasta kolmansille osapuolille pääsyä tilillesi: [lue siitä ensin](#is-this-allowed) ja päätä itse. Ohjeet ovat englanniksi.
 
 ## Is this allowed?
 
@@ -124,6 +126,16 @@ It's kept only in the place in the table above. On Cloudflare the sign-in is enc
 - **You forgot your PIN**: in Cloudflare, open your Worker, then *Settings* → *Variables and Secrets*, and change `OWNER_PIN`.
 
 Never put a receipt, a token or an address from the sign-in in a public issue.
+
+## Questions and answers
+
+### Is there an MCP server for Lidl Plus?
+
+This is one, unofficial, for accounts in Finland. Read [what Lidl's terms say](#is-this-allowed) first, and [what may not work yet](#what-may-not-work-yet).
+
+### How do I ask Claude or ChatGPT about my Lidl receipts?
+
+When you've decided to use it, set this server up, add it to your assistant, and ask *"How much do we spend at Lidl each month?"*. Claude Desktop and Claude Code can use it [on your own computer](#on-your-own-computer). ChatGPT, Muse, and Claude on the web or your phone need it [on Cloudflare](#on-cloudflare).
 
 ## Development
 

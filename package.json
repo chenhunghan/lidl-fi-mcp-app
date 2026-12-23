@@ -2,13 +2,18 @@
   "name": "lidl-fi-mcp-app",
   "version": "0.1.0",
   "private": true,
-  "description": "Ask your own AI assistant about your own Lidl Plus receipts, coupons and offers in Finland, with an MCP server on your own computer or your own Cloudflare Worker. Unofficial, not connected to Lidl.",
+  "description": "MCP server for your own Lidl Plus account in Finland: ask Claude, ChatGPT or another AI assistant about your receipts, coupons and offers. Runs on your own computer or your own Cloudflare Worker. Unofficial, not connected to Lidl.",
   "keywords": [
     "mcp",
     "mcp-server",
+    "model-context-protocol",
     "lidl-plus",
     "finland",
-    "receipts"
+    "receipts",
+    "coupons",
+    "groceries",
+    "claude",
+    "chatgpt"
   ],
   "homepage": "https://github.com/chenhunghan/lidl-fi-mcp-app#readme",
   "bugs": "https://github.com/chenhunghan/lidl-fi-mcp-app/issues",
