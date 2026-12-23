@@ -5,6 +5,7 @@ import { describe, expect, test } from "vitest";
 import { thisComputer } from "../src/files.js";
 import { Attempt, ownerOf } from "../src/lidl/auth.js";
 import { Lidl, pauseMs, SignedOut, Unknown } from "../src/lidl/client.js";
+import { MOST_BYTES } from "../src/lidl/send.js";
 import { Unexpected } from "../src/tell.js";
 import { fakeLidl, later, onDisk, openStore, OWNER, signedIn, temporaryFolder } from "./support/setup.js";
 
@@ -223,6 +224,16 @@ describe("answers", () => {
     expect(error).toBeInstanceOf(Unexpected);
     expect(String(error)).toContain("status 418 for the receipt");
     expect(String(error)).not.toContain("Virtanen");
+  });
+
+  test("that are too long are refused, not taken for what has come so far", async () => {
+    const { fake, lidl } = await signedIn();
+    let bytes = MOST_BYTES;
+    // With its length given, the end comes together with the last byte, and what comes before that is an answer too
+    fake.instead = (h) => (h.path.endsWith("/offers") ? { body: '{"offers":[]}'.padEnd(bytes), headers: { "Content-Length": String(bytes) } } : undefined);
+    expect(await lidl.offers("FI0601")).toEqual({ offers: [] });
+    bytes++;
+    await expect(lidl.offers("FI0601")).rejects.toThrow("Lidl didn't answer");
   });
 
   test("the program says who it is, and names the country", async () => {
