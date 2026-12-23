@@ -1,21 +1,18 @@
 /** The whole way in a real browser, as a person goes it: from the server's plain address, by the pages' own links and buttons. Each page is checked against WCAG 2.2 AA, and on a narrow screen. */
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { type Browser, type BrowserContextOptions, chromium, type Page } from "playwright";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { WORDS as SIGN_IN } from "../../src/signin/pages.js";
 import { WORDS } from "../../src/worker/words.js";
+import { OFFLINE, presses, wcagProblems } from "../support/browser.js";
 import { call } from "../support/computer.js";
 import { PIN, server } from "../support/server.js";
-import { later } from "../support/setup.js";
+import { later, until } from "../support/setup.js";
 
-const AXE = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36";
 const WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36";
 
 let browser: Browser;
-// It finds no other computer than this one, whatever a page or a test does: Playwright lets redirects past its routes
-beforeAll(async () => void (browser = await chromium.launch({ args: ["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"] })));
+beforeAll(async () => void (browser = await chromium.launch(OFFLINE)));
 afterAll(() => browser?.close());
 
 async function person(options: BrowserContextOptions) {
@@ -34,12 +31,7 @@ async function person(options: BrowserContextOptions) {
   /** On the page with this heading, which everyone can use */
   const on = async (page: Page, title: string) => {
     await page.getByRole("heading", { level: 1, name: title, exact: true }).waitFor();
-    // Evaluated by the test, so the page's CSP doesn't hold it back
-    await page.evaluate(AXE);
-    const problems = await page.evaluate(async () => {
-      const { axe, document } = globalThis as unknown as { document: unknown; axe: { run(d: unknown, o: object): Promise<{ violations: { id: string; nodes: { html: string }[] }[] }> } };
-      return (await axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] })).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join(" ")}`);
-    });
+    const problems = await wcagProblems(page);
     const size = page.viewportSize()!;
     await page.setViewportSize({ width: 320, height: 640 });
     const wide = (await page.evaluate("document.documentElement.scrollWidth")) as number;
@@ -125,6 +117,7 @@ test("on Windows, from an assistant that's already connected: finishes by hand",
   const [w, s] = [WORDS.en, SIGN_IN.en];
   const { at, context, errors, on, answer } = await person({ locale: "en-US", userAgent: WINDOWS });
   const page = await context.newPage();
+  const pressed = await presses(page);
   // The address that the assistant said
   await page.goto(/https?:\S+/.exec(await call(await at.assistant(), "lidl_sign_in"))![0]);
   await page.getByLabel(w.pin).fill(PIN);
@@ -138,9 +131,42 @@ test("on Windows, from an assistant that's already connected: finishes by hand",
   await page.getByText(s.notThat).waitFor();
   await on(page, s.handTitle);
   await page.keyboard.type(answer());
-  await page.keyboard.press("Enter");
+  // Lidl takes its time, and the person presses again
+  const release = at.lidl.hold(/token/);
+  pressed.length = 0;
+  for (let i = 0; i < 2; i++) await page.keyboard.press("Enter");
+  await until("two presses", () => pressed.length === 2);
+  expect(pressed).toEqual([false, true].map((ignored) => ({ ignored, shows: s.signingIn, says: s.signingIn })));
+  release();
   await on(page, w.done);
   await page.getByText(w.example).waitFor();
+  expect(errors).toEqual([]);
+});
+
+test("when the settings have closed before Lidl's page was done: the PIN, whose button then waits for Lidl", async () => {
+  const [w, s] = [WORDS.fi, SIGN_IN.fi];
+  const { at, context, errors, on, answer } = await person({ locale: "fi-FI", userAgent: MAC });
+  const page = await context.newPage();
+  const pressed = await presses(page);
+  const enterPin = async () => {
+    await page.getByLabel(w.pin).fill(PIN);
+    await page.keyboard.press("Enter");
+  };
+  await page.goto(at.origin);
+  await enterPin();
+  await page.getByRole("button", { name: w.goOn }).click();
+  await on(page, w.macTitle);
+  await page.goto(`${at.origin}/lidl/go`);
+  await context.clearCookies();
+  await page.goto(`${at.origin}/lidl/back?${answer().split("?")[1]}`);
+  await on(page, w.enterPin);
+  const release = at.lidl.hold(/token/);
+  pressed.length = 0;
+  await enterPin();
+  await until("Lidl to be asked", () => at.lidl.heard.some((h) => h.form.get("grant_type") === "authorization_code"));
+  expect(pressed).toEqual([{ ignored: false, shows: s.signingIn, says: s.signingIn }]);
+  release();
+  await on(page, w.done);
   expect(errors).toEqual([]);
 });
 
