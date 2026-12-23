@@ -2,7 +2,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { Client, type ClientOptions, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { Miniflare, type MiniflareOptions } from "miniflare";
 import { unstable_readConfig } from "wrangler";
 import { FakeLidl } from "../emulator/lidl.js";
@@ -86,9 +86,9 @@ export async function server({ bindings = {}, folder = temporaryFolder() }: { bi
     const code = new URL(/url=([^"]+)"/.exec(done)![1]!.replaceAll("&#38;", "&")).searchParams.get("code")!;
     return { ...(await app.exchange(code)), renew: app.renew };
   };
-  const assistant = async (token?: string) => {
+  const assistant = async (token?: string, options?: ClientOptions) => {
     const access = token ?? (await connect()).access_token;
-    const client = new Client({ name: "test", version: "1" });
+    const client = new Client({ name: "test", version: "1" }, options);
     await client.connect(new StreamableHTTPClientTransport(new URL("/mcp", origin), { requestInit: { headers: { Authorization: `Bearer ${access}` } } }));
     later(() => client.close().catch(() => undefined));
     return client;

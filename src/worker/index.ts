@@ -36,12 +36,9 @@ type Handler = ExportedHandler<Env> & { fetch: NonNullable<ExportedHandler<Env>[
 const mcp: Handler = {
   async fetch(request, env, ctx) {
     const grant = grantOf((ctx as ExecutionContext & { auth?: { token?: string } }).auth?.token) ?? "";
-    // The object needs none of the assistant's other headers, least of all its token
+    // The object needs none of the assistant's other headers, least of all its token. The protocol adds Mcp- ones as it grows
     const headers = new Headers({ [GRANT]: grant });
-    for (const name of ["Accept", "Content-Type", "MCP-Protocol-Version", "MCP-Session-Id", "Last-Event-ID"]) {
-      const value = request.headers.get(name);
-      if (value !== null) headers.set(name, value);
-    }
+    for (const [name, value] of request.headers) if (/^(accept|content-type|last-event-id|mcp-.+)$/.test(name)) headers.set(name, value);
     const answer = await mine(env).fetch(new Request(request.url, { method: request.method, headers, body: request.body }));
     if (answer.status !== 401) return answer;
     return Response.json({ error: "invalid_token", error_description: "This app was disconnected" }, { status: 401, headers: { "WWW-Authenticate": 'Bearer error="invalid_token"' } });

@@ -2,7 +2,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { Client } from "@modelcontextprotocol/client";
+import { Client, type ClientOptions } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { FakeLidl } from "../emulator/lidl.js";
 import { later, openStore, OWNER, temporaryFolder, until } from "./setup.js";
@@ -55,8 +55,8 @@ export async function computer({ signedIn = true }: { signedIn?: boolean } = {})
         child.stderr.on("data", (d) => (stderr += d));
         child.once("close", (code) => done({ code, stdout, stderr }));
       }),
-    async assistant(): Promise<Client> {
-      const client = new Client({ name: "test", version: "1" });
+    async assistant(options?: ClientOptions): Promise<Client> {
+      const client = new Client({ name: "test", version: "1" }, options);
       await client.connect(new StdioClientTransport({ command: process.execPath, args: [COMMAND], env, stderr: "pipe" }));
       later(() => client.close().catch(() => undefined));
       return client;

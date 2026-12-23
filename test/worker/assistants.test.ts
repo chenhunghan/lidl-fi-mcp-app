@@ -126,6 +126,17 @@ describe("the same as on a person's own computer", () => {
     expect(await call(theirs, "lidl_receipts")).toBe("Nobody is signed in to Lidl Plus on this server. If the person wants to sign in, use lidl_sign_in.");
   });
 
+  test("with the newest protocol, and with the one that most assistants still speak", async () => {
+    const [here, there] = [await computer(), await server()];
+    await there.signIn();
+    for (const [mode, version] of [["auto", "2026-07-28"], ["legacy", "2025-11-25"]] as const) {
+      for (const client of [await here.assistant({ versionNegotiation: { mode } }), await there.assistant(undefined, { versionNegotiation: { mode } })]) {
+        expect(client.getNegotiatedProtocolVersion()).toBe(version);
+        expect(await call(client, "lidl_receipts")).toContain("#3 ");
+      }
+    }
+  });
+
   test("signing in: an address for a computer, and no way around the PIN", async () => {
     const at = await server();
     const client = await at.assistant();
