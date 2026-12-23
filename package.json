@@ -1,6 +1,6 @@
 {
   "name": "lidl-fi-mcp-app",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Ask your own AI assistant about your own Lidl Plus receipts, coupons and offers in Finland, with an MCP server on your own computer or your own Cloudflare Worker. Unofficial, not connected to Lidl.",
   "keywords": [
