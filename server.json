@@ -1,0 +1,12 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.chenhunghan/lidl-fi-mcp-app",
+  "title": "Lidl Plus in Finland (unofficial, self-hosted)",
+  "description": "Unofficial: your own Lidl Plus receipts and coupons in Finland. Read what Lidl's terms say first.",
+  "repository": {
+    "url": "https://github.com/chenhunghan/lidl-fi-mcp-app",
+    "source": "github"
+  },
+  "websiteUrl": "https://github.com/chenhunghan/lidl-fi-mcp-app#readme",
+  "version": "0.1.0"
+}

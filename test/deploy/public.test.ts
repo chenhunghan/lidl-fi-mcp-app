@@ -59,6 +59,36 @@ describe("releases", () => {
     expect(workflow).not.toContain("npm publish");
     expect(pkg.private).toBe(true);
   });
+
+  test.skipIf(!existsSync(".github/workflows/release-please.yml"))("tell the MCP registry about a release, and run nothing there but its tool", () => {
+    const [before, registry] = read(".github/workflows/release-please.yml").split(/^  registry:$/m) as [string, string];
+    expect(before).not.toContain("id-token");
+    expect(registry).toContain(`if: github.repository == 'chenhunghan/${NAME}' && needs.release-please.outputs.release_created == 'true'\n`);
+    expect(registry).toContain("ref: ${{ needs.release-please.outputs.tag_name }}\n");
+    expect(registry).toContain("permissions:\n      contents: read\n      id-token: write\n    steps:");
+    expect(registry).toMatch(/\b[0-9a-f]{64} .*sha256sum --check/);
+    expect(registry).not.toMatch(/secrets\.|\bnpx\b|\bnpm\b/);
+  });
+});
+
+describe("server.json, for the MCP registry", () => {
+  const server = JSON.parse(read("server.json"));
+  const config = JSON.parse(read("release-please-config.json"));
+
+  test("gets every release's version", () => {
+    expect(server.name).toBe(`io.github.chenhunghan/${pkg.name}`);
+    expect(server.version).toBe(pkg.version);
+    expect(config.packages["."]["extra-files"]).toEqual([{ type: "json", path: "server.json", jsonpath: "$.version" }]);
+  });
+
+  // It isn't on npm, and an address would look like a server that anyone can connect to
+  test("says that it's unofficial and points to Lidl's terms, and leads only to the README", () => {
+    expect(server.title).toMatch(/\(unofficial, self-hosted\)$/);
+    expect(server.description).toMatch(/^Unofficial: .*Read what Lidl's terms say first/);
+    expect(server.description.length).toBeLessThanOrEqual(100);
+    expect(server.websiteUrl).toBe(`https://github.com/chenhunghan/${pkg.name}#readme`);
+    expect(server.packages ?? server.remotes).toBeUndefined();
+  });
 });
 
 describe("README.md", () => {

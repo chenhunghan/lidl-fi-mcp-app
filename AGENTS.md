@@ -43,6 +43,11 @@ On Cloudflare (`src/worker`):
 
 `docs/lidl.md` says who saw each fact. `docs/STATUS.md` says what's unknown: after a new run of the probe, correct the parser, `test/emulator`, and both of these. The probe's text stays out of the project, and so does what was on those receipts: show how something is printed with invented purchases.
 
+## To be found
+
+- `server.json` is the entry in the official MCP registry, which other lists copy. The job `registry` in the release workflow sends it at each release (GitHub's sign-in, no token). It leads only to the README: the program isn't on npm, and an address in it would look like a hosted server. Keep the pointer to Lidl's terms in its description.
+- `glama.json` lets the owner claim the Glama listing. The README's first lines and questions use the words people search for. Claim nothing there that isn't true.
+
 ## Work
 
 - `npm run check`, `npm test`, `npm run build:local`, `npm run build:check` (the Worker's bundle and its size). `npx playwright install chromium` once.
