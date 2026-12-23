@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.1](https://github.com/chenhunghan/lidl-fi-mcp-app/compare/lidl-fi-mcp-app-v0.1.0...lidl-fi-mcp-app-v0.1.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* lead from the server's plain address to whatever comes next ([#3](https://github.com/chenhunghan/lidl-fi-mcp-app/issues/3)) ([b5cda72](https://github.com/chenhunghan/lidl-fi-mcp-app/commit/b5cda72498fc4da4d59e50ec7efe2ce92af20420))
+* wait for a receipt that's already on its way, not ask Lidl twice ([b5cda72](https://github.com/chenhunghan/lidl-fi-mcp-app/commit/b5cda72498fc4da4d59e50ec7efe2ce92af20420))
+
+
+### Documentation
+
+* make the project easier to find, and list releases in the MCP registry ([#4](https://github.com/chenhunghan/lidl-fi-mcp-app/issues/4)) ([69fc67e](https://github.com/chenhunghan/lidl-fi-mcp-app/commit/69fc67ed612a110dd1722016d5dfe3ed7e86e54e))
+
 ## 0.1.0 (2026-12-23)
 
 
