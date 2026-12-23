@@ -32,12 +32,12 @@ This is how it behaves:
 
 ## What may not work yet
 
-This is new. Signing in and reading receipts, coupons and offers were seen on a real Finnish account in December 2026, **with the program on a computer**. Not tried yet:
+This is new. With a real Finnish account, this was seen to work in December 2026:
 
-- **On Cloudflare with a real account.** It works with our own imitation of Lidl. Lidl may refuse requests from Cloudflare.
-- **Activating a coupon**, in either way.
+- **On a computer:** signing in, and reading receipts, coupons and offers.
+- **On Cloudflare:** signing in on a Mac with the line for Terminal, and asking from an assistant. That was once, on 23 December 2026. Lidl could still begin to refuse requests from Cloudflare.
 
-What else nobody knows is in [docs/STATUS.md](docs/STATUS.md).
+Not tried yet: **activating a coupon**, in either way. What else nobody knows is in [docs/STATUS.md](docs/STATUS.md).
 
 ## Two ways to run it
 
@@ -60,8 +60,8 @@ You need a free [Cloudflare](https://dash.cloudflare.com/sign-up) account and a 
 
 1. Press **Deploy to Cloudflare**, log in, and connect GitHub when it asks. Tick **Create private Git repository**.
 2. Enter **OWNER_PIN**: a new PIN that only you know, at least 4 characters. Not your Lidl password. Leave everything else as it is, and press **Deploy**.
-3. **On a computer**, open your server's address with `/lidl` at the end: `https://lidl-fi-mcp-app.<you>.workers.dev/lidl`. Enter your PIN and follow the page. You sign in on Lidl's own page. This is needed once.
-4. Open the address without `/lidl`, on any device. It shows how to add your server to your assistant.
+3. **On a computer**, open your server's address: `https://lidl-fi-mcp-app.<you>.workers.dev`. Enter your PIN and follow the pages. You sign in on Lidl's own page. This is needed once.
+4. From then on, the same address shows how to add your server to your assistant, on any device.
 5. On the same page, open **Settings**, then **Updates**, and follow the steps.
 
 **Why on a computer?** Lidl's sign-in ends at an address that only an app can open. On a phone that's Lidl's own app. On a Mac, the page gives you one line to paste in Terminal: it makes a small app that takes that address to your server, and removes it again. On Windows and Linux, the page shows how to copy the address by hand, in Chrome or Edge. You need nothing from this repository for either.
@@ -119,7 +119,7 @@ It's kept only in the place in the table above. On Cloudflare the sign-in is enc
 ## When something is wrong
 
 - **"Lidl refused"**: the program leaves Lidl alone for some hours. Nothing you do makes that shorter.
-- **"Lidl has ended the sign-in"**: sign in again. Your saved receipts are still there.
+- **"Lidl has ended the sign-in"**: sign in again. Your assistant can start it. On Cloudflare it's also in **Settings** → **Lidl Plus**. Your saved receipts are still there.
 - **A receipt "doesn't add up"**: something on it was misread. Trust the Lidl Plus app. On a computer, `npm run probe` in the program's folder shows how a receipt is built, without what it says.
 - **You forgot your PIN**: in Cloudflare, open your Worker, then *Settings* → *Variables and Secrets*, and change `OWNER_PIN`.
 

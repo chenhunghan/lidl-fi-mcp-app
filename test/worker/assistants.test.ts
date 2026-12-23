@@ -131,10 +131,14 @@ describe("the same as on a person's own computer", () => {
     const client = await at.assistant();
     expect(await call(client, "lidl_receipts")).toContain("use lidl_sign_in");
     const said = await call(client, "lidl_sign_in");
-    expect(said).toContain(`on a computer, not on a phone: ${at.origin}/lidl\n`);
+    expect(said).toContain(`on a computer, not on a phone: ${at.origin}\n`);
     at.cookies.clear();
-    expect(heading(await (await at.get("/lidl")).text())).toBe("Enter your PIN");
+    expect(heading(await (await fetch(at.origin)).text())).toBe("Enter your PIN");
     expect(at.lidl.heard).toEqual([]);
+    // Signed out later, the plain address shows the assistants
+    await at.signIn();
+    await call(client, "lidl_sign_out");
+    expect(await call(client, "lidl_sign_in")).toContain(`on a computer, not on a phone: ${at.origin}/lidl\n`);
   });
 
   test("a coupon whose change Lidl didn't answer isn't changed again", async () => {

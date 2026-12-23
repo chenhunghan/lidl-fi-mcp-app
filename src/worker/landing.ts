@@ -1,6 +1,10 @@
-/** `/`: how to connect an assistant, one step at a time. Anyone can open it, and it says nothing about the account. */
+/**
+ * `/`: what comes next. First the sign-in at Lidl, then how to connect an
+ * assistant, one step at a time. Anyone can open it, so all it tells is whether
+ * the server is set up, not whether someone is signed in now.
+ */
 import { copyButton, escapeHtml, pick } from "../html.js";
-import type { Env } from "./env.js";
+import { type Env, mine } from "./env.js";
 import { LEAST_KEY } from "./keys.js";
 import { musePrompt } from "./muse.js";
 import { LIMITS } from "./vault.js";
@@ -13,12 +17,13 @@ const ASSISTANTS = {
   other: {},
 } as const;
 
-export function landing(request: Request, env: Env): Response {
+export async function landing(request: Request, env: Env): Promise<Response> {
   const v = view(request, env);
   const { w, show } = v;
   const missing = notReady(v);
   if (missing) return missing;
   const { origin, searchParams } = new URL(request.url);
+  if (!searchParams.has("for") && !(await mine(env).state()).saved) return Response.redirect(`${origin}/lidl`, 302);
   const key = searchParams.get("for") ?? "";
   if (!Object.hasOwn(ASSISTANTS, key)) {
     const lines = Object.entries(ASSISTANTS).map(([id, a]) => pick("name" in a ? a.name : w.another, undefined, `/?for=${id}`));

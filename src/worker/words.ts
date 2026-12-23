@@ -86,6 +86,7 @@ const en = {
   /** HTML */
   nothingMore: `Terminal has to say <b>Ready</b> first. If it does, ${link("/lidl?show=hand", "finish by hand")}.`,
   done: "Done, you're signed in",
+  doneNext: "Next, add this server to your assistant.",
   doneMore: "Go back to your assistant and ask, for example:",
   example: "What did I buy at Lidl last week?",
   connectOne: "Connect an assistant",
@@ -144,7 +145,7 @@ const en = {
   updatesWhat: "What does it do?",
   updatesWhy: "Your server looks for a new version every day and installs it. Whoever makes it could then change what your server does, so turn it on only if you trust them. Without it nothing changes, also when Lidl does and this stops working.",
 
-  // The first page: connecting an assistant
+  // The first page, once someone has signed in: connecting an assistant
   which: "Which assistant do you use?",
   another: "Another one",
   copyAddress: "Copy your address",
@@ -239,6 +240,7 @@ const fi: Words = {
   nothingHappened: "Eikö mitään tapahtunut?",
   nothingMore: `Päätteessä pitää ensin lukea <b>Ready</b>. Jos lukee, ${link("/lidl?show=hand", "viimeistele käsin")}.`,
   done: "Valmis, olet kirjautunut",
+  doneNext: "Lisää seuraavaksi tämä palvelin avustajaasi.",
   doneMore: "Palaa avustajaasi ja kysy esimerkiksi:",
   example: "Mitä ostin Lidlistä viime viikolla?",
   connectOne: "Yhdistä avustaja",
