@@ -36,6 +36,8 @@ export class Sync {
   private runs: SyncOptions["runs"];
   private stopped = new AbortController();
   private listing: Promise<void> | undefined;
+  /** Receipts on their way, by Lidl's id: whoever wants one of them waits for the same answer */
+  private reading = new Map<string, Promise<void>>();
   /** Whether receipts are fetched in the background, or will be at once */
   private fetching = false;
   /** Whether it has fetched all that it could */
@@ -279,7 +281,14 @@ export class Sync {
     }
   }
 
-  private async fetch(owner: string, { n, id, at }: Pick<Saved, "n" | "id" | "at">): Promise<void> {
+  private fetch(owner: string, receipt: Pick<Saved, "n" | "id" | "at">): Promise<void> {
+    const { id } = receipt;
+    const reading = this.reading.get(id) ?? this.read(owner, receipt).finally(() => this.reading.delete(id));
+    this.reading.set(id, reading);
+    return reading;
+  }
+
+  private async read(owner: string, { n, id, at }: Pick<Saved, "n" | "id" | "at">): Promise<void> {
     if (this.store.isFetched(n)) return;
     try {
       const ticket = await this.lidl.ticket(id);

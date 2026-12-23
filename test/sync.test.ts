@@ -195,6 +195,19 @@ describe("getting the receipts", () => {
     await sync.one(oldest.n);
     expect(store.receipts(OWNER)[0]?.source?.kind).toBe("lines");
   });
+
+  test("one that's already on its way isn't asked for again, but waited for", async () => {
+    const { fake, store, sync } = await syncing({ gapMs: 60_000 });
+    const go = fake.hold(details);
+    await sync.list();
+    await until("the first receipt", () => fake.asked(details).length);
+    const newest = store.receipts(OWNER).at(-1)!;
+    const answers = [sync.one(newest.n), sync.one(newest.n)];
+    go();
+    await Promise.all(answers);
+    expect(store.receipts(OWNER).at(-1)?.source?.kind).toBe("lines");
+    expect(fake.asked(details)).toHaveLength(1);
+  });
 });
 
 describe("when something is wrong", () => {
