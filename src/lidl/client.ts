@@ -68,7 +68,7 @@ export class Lidl {
   tickets(page: number): Promise<unknown> {
     return this.read("receipts", new URL(`/api/v2/FI/tickets?pageNumber=${page}&onlyFavorite=false`, TICKETS), { "Accept-Language": "fi-FI" });
   }
-  /** `already`: whether it's here by now, looked at right before asking. Then it throws Already. */
+  /** `already`: whether it's here by now, looked at when its turn comes and right before asking. Then it throws Already. */
   ticket(id: string, already?: () => boolean): Promise<unknown> {
     return this.read("receipt", new URL(`/api/v3/FI/tickets/${encodeURIComponent(id)}`, TICKETS), { "Accept-Language": "fi" }, already);
   }
@@ -153,6 +153,8 @@ export class Lidl {
 
   private ask(what: string, method: Method, url: URL, headers: Record<string, string>, already?: () => boolean): Promise<Answer> {
     const once = async () => {
+      // Before anything that could refuse: what's here needs no asking
+      if (already?.()) throw new Already();
       const access = await this.access();
       await this.turn(already);
       const answer = await this.place.send(method, url, { ...headers, Accept: "application/json", "User-Agent": USER_AGENT, Authorization: `Bearer ${access}` }, method === "POST" ? "" : undefined);

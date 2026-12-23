@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, expect, test } from "vitest";
 import { thisComputer } from "../src/files.js";
 import { Attempt, ownerOf } from "../src/lidl/auth.js";
-import { Lidl, pauseMs, SignedOut, Unknown } from "../src/lidl/client.js";
+import { Already, Lidl, pauseMs, SignedOut, Unknown } from "../src/lidl/client.js";
 import { MOST_BYTES } from "../src/lidl/send.js";
 import { Unexpected } from "../src/tell.js";
 import { fakeLidl, later, onDisk, openStore, OWNER, signedIn, temporaryFolder } from "./support/setup.js";
@@ -202,6 +202,19 @@ describe("leaving Lidl alone", () => {
     const times = fake.heard.map((h) => h.at);
     expect(times).toHaveLength(4);
     for (const [i, at] of times.entries()) if (i) expect(at - times[i - 1]!).toBeGreaterThanOrEqual(200);
+  });
+
+  test("when a receipt came while it waited to ask for it, also if it may not ask now", async () => {
+    const { fake, store, lidl } = await signedIn();
+    await lidl.tickets(1);
+    const asked = fake.heard.length;
+    // Not yet when its turn came, but after the pause between two requests
+    const looks = [false, true];
+    await expect(lidl.ticket("1", () => looks.shift()!)).rejects.toThrow(Already);
+    expect(looks).toEqual([]);
+    store.setNote("paused", Date.now() + 60_000);
+    await expect(lidl.ticket("1", () => true)).rejects.toThrow(Already);
+    expect(fake.heard).toHaveLength(asked);
   });
 
   test("after too many requests in an hour", async () => {
