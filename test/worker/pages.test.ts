@@ -10,6 +10,7 @@ import { until } from "../support/setup.js";
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148";
 const WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/161.0.0.0";
 type Server = Awaited<ReturnType<typeof server>>;
+const signedIn = async (at: Server) => /Signed in/.test(await (await at.get("/settings")).text());
 const plain = (html: string) => html.replace(/<style>[\s\S]*?<\/style>|<script>[\s\S]*?<\/script>|<[^>]+>/g, " ");
 
 describe.each(["en", "fi"] as const)("every page, in %s", (language) => {
@@ -29,6 +30,8 @@ describe.each(["en", "fi"] as const)("every page, in %s", (language) => {
   test("connecting an assistant", async () => {
     const at = await server();
     const get = (path: string) => at.get(path, { headers });
+    await see(get("/?for=claude"), w.copyAddress);
+    await at.signIn();
     await see(get("/"), w.which);
     for (const [key, name] of [["claude", "Claude"], ["chatgpt", "ChatGPT"]] as const) {
       expect(await see(get(`/?for=${key}`), w.copyAddress)).toContain(`data-copy="${at.origin}/mcp"`);
@@ -80,7 +83,10 @@ describe.each(["en", "fi"] as const)("every page, in %s", (language) => {
     const at = await server();
     const get = (path: string, agent?: string) => at.get(path, { headers: { ...headers, ...(agent && { "User-Agent": agent }) } });
     const send = (path: string, form: Record<string, string>, agent?: string) => at.send(path, form, { ...headers, ...(agent && { "User-Agent": agent }) });
-    expect(await see(get("/lidl", IPHONE), w.computerFirst)).toContain(`${at.origin}/lidl`);
+    // The address that's typed on a computer is the plain one, and there's no other way to go yet
+    const phone = await see(get("/lidl", IPHONE), w.computerFirst);
+    expect(phone).toContain(`<p class="say">${at.origin}</p>`);
+    expect(phone).not.toContain("<a ");
     await see(get("/lidl"), w.enterPin);
     await send("/settings", { pin: PIN, to: "/lidl" });
     await see(get("/lidl?show=mac"), w.noneOpen, {}, 409);
@@ -99,11 +105,18 @@ describe.each(["en", "fi"] as const)("every page, in %s", (language) => {
     await see(send("/lidl/back", { address: "https://www.lidl.fi" }), s.handTitle, { technical: true, words: 70 }, 400);
     await see(send("/lidl/back", { address: "com.lidlplus.app://callback?code=1&state=other" }), s.handTitle, { technical: true, words: 70 }, 400);
     const to = (await get("/lidl/go")).headers.get("Location")!;
-    await see(send("/lidl/back", { address: at.lidl.signInAt(to) }), w.done);
+    const address = at.lidl.signInAt(to);
+    const done = await see(send("/lidl/back", { address }), w.done);
+    expect(done).toContain(w.doneNext);
+    expect(done).toContain(`<a class="go" href="/">${w.connectOne}</a>`);
+    // With an assistant that's connected, that's where the person came from
+    await at.connect();
+    expect(await see(send("/lidl/back", { address }), w.done)).toContain(w.doneMore);
 
     await see(get("/lidl"), w.yourSignIn);
     await see(get("/lidl", IPHONE), w.yourSignIn);
-    for (const path of ["/lidl?show=start", "/lidl/go"]) await see(get(path, IPHONE), w.computerFirst);
+    // Now the plain address would show the assistants
+    for (const path of ["/lidl?show=start", "/lidl/go"]) expect(await see(get(path, IPHONE), w.computerFirst)).toContain(`<p class="say">${at.origin}/lidl</p>`);
     await see(get("/lidl?show=start"), w.mayIt);
     await see(get("/lidl?show=sign-out"), w.signOutTitle);
     await see(send("/lidl", { action: "sign-out" }), w.signedOut);
@@ -134,6 +147,36 @@ describe.each(["en", "fi"] as const)("every page, in %s", (language) => {
   });
 });
 
+describe("the plain address", () => {
+  const where = async (at: Server, path = "/", agent?: string) => {
+    const res = await at.get(path, agent ? { headers: { "User-Agent": agent } } : {});
+    return res.headers.get("Location") ?? heading(await res.text());
+  };
+
+  test("leads to the sign-in until someone has signed in, then to the assistants", async () => {
+    const at = await server();
+    for (const agent of [undefined, IPHONE]) expect(await where(at, "/", agent)).toBe(`${at.origin}/lidl`);
+    expect([await where(at, "/lidl"), await where(at, "/lidl", IPHONE)]).toEqual(["Enter your PIN", "Do this on a computer"]);
+    // Whoever is adding an assistant already goes on with that
+    expect([await where(at, "/?for=claude"), await where(at, "/?for=claude&then=add"), await where(at, "/?for=other")]).toEqual(["Copy your address", "Add it in Claude", "Copy your address"]);
+    await at.signIn();
+    for (const agent of [undefined, IPHONE]) expect(await where(at, "/", agent)).toBe("Which assistant do you use?");
+    await at.send("/lidl", { action: "delete" });
+    expect(await where(at)).toBe(`${at.origin}/lidl`);
+  });
+
+  test("shows strangers the same page whether the owner is signed in or out", async () => {
+    const at = await server();
+    await at.signIn();
+    const asStranger = async () => (await fetch(at.origin)).text();
+    const before = await asStranger();
+    expect(heading(before)).toBe("Which assistant do you use?");
+    await at.send("/lidl", { action: "sign-out" });
+    expect(await signedIn(at)).toBe(false);
+    expect(await asStranger()).toBe(before);
+  });
+});
+
 describe("the sign-in at Lidl is only the owner's", () => {
   const start = async (at: Server) => {
     await at.send("/settings", { pin: PIN, to: "/lidl" });
@@ -141,7 +184,6 @@ describe("the sign-in at Lidl is only the owner's", () => {
     return (await at.get("/lidl/go")).headers.get("Location")!;
   };
   const back = (address: string) => `/lidl/back?${address.split("?")[1]}`;
-  const signedIn = async (at: Server) => /Signed in/.test(await (await at.get("/settings")).text());
 
   test("without the PIN there's nothing to start, to open or to finish", async () => {
     const at = await server();

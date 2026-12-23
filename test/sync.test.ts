@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { thisComputer, tryLock } from "../src/files.js";
 import { Lidl } from "../src/lidl/client.js";
 import { Sync, type SyncOptions } from "../src/sync.js";
@@ -194,6 +194,26 @@ describe("getting the receipts", () => {
     const oldest = store.receipts(OWNER)[0]!;
     await sync.one(oldest.n);
     expect(store.receipts(OWNER)[0]?.source?.kind).toBe("lines");
+  });
+
+  test.each([
+    ["the same assistant", false],
+    ["another assistant", true],
+  ])("one that's already on its way to %s isn't asked for again, but waited for", async (_, another) => {
+    const { fake, store, sync, make } = await syncing({ gapMs: 60_000 });
+    const go = fake.hold(details);
+    await sync.list();
+    await until("the first receipt", () => fake.asked(details).length);
+    const newest = store.receipts(OWNER).at(-1)!;
+    const queued = vi.spyOn(Lidl.prototype, "ticket");
+    later(() => queued.mockRestore());
+    const answer = (another ? make() : sync).one(newest.n);
+    // The same one needs no turn of its own, which would take some seconds more
+    expect(queued).toHaveBeenCalledTimes(another ? 1 : 0);
+    go();
+    await answer;
+    expect(store.receipts(OWNER).at(-1)?.source?.kind).toBe("lines");
+    expect(fake.asked(details)).toHaveLength(1);
   });
 });
 

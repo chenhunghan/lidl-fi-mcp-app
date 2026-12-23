@@ -6,7 +6,7 @@
  */
 import { setTimeout as delay } from "node:timers/promises";
 import type { Lidl } from "./lidl/client.js";
-import { nobody, SignedOut } from "./lidl/client.js";
+import { Already, nobody, SignedOut } from "./lidl/client.js";
 import { type Offer, readCoupons, readHomeStore, readOffers } from "./lidl/coupons.js";
 import { printedTime, sourceOf, storeOf, summaryOf, timeOf } from "./receipt/source.js";
 import type { Coupon, Saved, Store } from "./store.js";
@@ -36,6 +36,8 @@ export class Sync {
   private runs: SyncOptions["runs"];
   private stopped = new AbortController();
   private listing: Promise<void> | undefined;
+  /** Receipts on their way to this program, by Lidl's id: whoever wants one of them waits for the same answer */
+  private reading = new Map<string, Promise<void>>();
   /** Whether receipts are fetched in the background, or will be at once */
   private fetching = false;
   /** Whether it has fetched all that it could */
@@ -279,13 +281,20 @@ export class Sync {
     }
   }
 
-  private async fetch(owner: string, { n, id, at }: Pick<Saved, "n" | "id" | "at">): Promise<void> {
-    if (this.store.isFetched(n)) return;
+  private fetch(owner: string, receipt: Pick<Saved, "n" | "id" | "at">): Promise<void> {
+    const { id } = receipt;
+    const reading = this.reading.get(id) ?? this.read(owner, receipt).finally(() => this.reading.delete(id));
+    this.reading.set(id, reading);
+    return reading;
+  }
+
+  private async read(owner: string, { n, id, at }: Pick<Saved, "n" | "id" | "at">): Promise<void> {
     try {
-      const ticket = await this.lidl.ticket(id);
+      const ticket = await this.lidl.ticket(id, () => this.store.isFetched(n));
       if (ticket === null) throw new Unexpected("an empty receipt");
       this.store.fetched(owner, n, sourceOf(ticket), timeOf(at, printedTime(ticket)), storeOf(ticket));
     } catch (err) {
+      if (err instanceof Already) return;
       if (err instanceof Unexpected) this.store.failed(n, Date.now());
       throw err;
     }

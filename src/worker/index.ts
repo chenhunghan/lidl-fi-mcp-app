@@ -1,8 +1,9 @@
 /**
  * The server in a person's own Cloudflare account. `/mcp` is for assistants,
- * behind OAuth; `/authorize` asks for the PIN before one is connected. `/` shows
- * how to connect one, `/lidl` is where the person signs in at Lidl, `/settings`
- * the rest. Nothing is logged.
+ * behind OAuth; `/authorize` asks for the PIN before one is connected. `/` is the
+ * one address that people need: it leads to the sign-in at Lidl (`/lidl`) while
+ * nothing is saved, and then shows how to connect an assistant. `/settings`
+ * has the rest. Nothing is logged.
  */
 import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
 import { authorize, declined } from "./authorize.js";

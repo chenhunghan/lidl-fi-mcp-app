@@ -10,6 +10,10 @@ December 2026. How Lidl's answers are built was seen on a real Finnish account, 
 - The times in Lidl's list are the store's own, though marked as UTC.
 - Receipts name the coupons and offers used, but not which line is theirs.
 
+## What was seen in Finland, with the program on Cloudflare
+
+Once, on 23 December 2026: signing in on a Mac with the line for Terminal and the small app that it makes, and asking from an assistant. So Lidl let a server at Cloudflare's addresses in the EU sign in and read.
+
 ## What works against the imitation, in both versions
 
 - Signing in by the helper app on a Mac, and by hand
@@ -25,7 +29,7 @@ The program doesn't guess: where it matters, an answer that isn't understood is 
 
 | Unknown | What the program does until then |
 | --- | --- |
-| Whether Lidl accepts requests with a sign-in from Cloudflare's addresses in the EU | If it's refused, it stops and says so |
+| Whether Lidl goes on accepting requests from Cloudflare's addresses in the EU | If it's refused, it stops and says so |
 | Whether a second sign-in ends the first, for example one on Cloudflare and one on a computer | Each says when its own has ended |
 | Whether Lidl accepts content (`{}`) with the DELETE for a coupon, which only the version on Cloudflare sends | If it's refused, it says that the coupon wasn't changed |
 | How long a code from the sign-in lasts. One project says about a minute | Says "within a minute" on the page by hand |

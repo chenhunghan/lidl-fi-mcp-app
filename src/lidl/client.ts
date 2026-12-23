@@ -34,6 +34,9 @@ export class SignedOut extends Tell {
 /** Lidl may have done it, or not. */
 export class Unknown extends Error {}
 
+/** Nothing was asked: another assistant got it while this one waited for its turn. */
+export class Already extends Error {}
+
 /** How long to leave Lidl alone after a no: longer after each one in a row. */
 export function pauseMs(status: number, retryAfter: string | undefined, before: number, now = Date.now()): number {
   const seconds = Number(retryAfter);
@@ -65,8 +68,9 @@ export class Lidl {
   tickets(page: number): Promise<unknown> {
     return this.read("receipts", new URL(`/api/v2/FI/tickets?pageNumber=${page}&onlyFavorite=false`, TICKETS), { "Accept-Language": "fi-FI" });
   }
-  ticket(id: string): Promise<unknown> {
-    return this.read("receipt", new URL(`/api/v3/FI/tickets/${encodeURIComponent(id)}`, TICKETS), { "Accept-Language": "fi" });
+  /** `already`: whether it's here by now, looked at when its turn comes and right before asking. Then it throws Already. */
+  ticket(id: string, already?: () => boolean): Promise<unknown> {
+    return this.read("receipt", new URL(`/api/v3/FI/tickets/${encodeURIComponent(id)}`, TICKETS), { "Accept-Language": "fi" }, already);
   }
   homeStore(): Promise<unknown> {
     return this.read("home store", new URL("/api/v1/users/me/favorite/FI", STORES), { "Accept-Language": "fi-FI" });
@@ -113,10 +117,10 @@ export class Lidl {
 
   // How it asks
 
-  private async read(what: string, url: URL, headers: Record<string, string>): Promise<unknown> {
+  private async read(what: string, url: URL, headers: Record<string, string>, already?: () => boolean): Promise<unknown> {
     let answer: Answer;
     try {
-      answer = await this.ask(what, "GET", url, headers);
+      answer = await this.ask(what, "GET", url, headers, already);
     } catch (err) {
       if (err instanceof NoAnswer) throw new Tell(NO_ANSWER);
       throw err;
@@ -147,10 +151,12 @@ export class Lidl {
     });
   }
 
-  private ask(what: string, method: Method, url: URL, headers: Record<string, string>): Promise<Answer> {
+  private ask(what: string, method: Method, url: URL, headers: Record<string, string>, already?: () => boolean): Promise<Answer> {
     const once = async () => {
+      // Before anything that could refuse: what's here needs no asking
+      if (already?.()) throw new Already();
       const access = await this.access();
-      await this.turn();
+      await this.turn(already);
       const answer = await this.place.send(method, url, { ...headers, Accept: "application/json", "User-Agent": USER_AGENT, Authorization: `Bearer ${access}` }, method === "POST" ? "" : undefined);
       this.options.heard?.(what, answer);
       // Refused before it was looked at, so also a change can be sent again
@@ -167,7 +173,7 @@ export class Lidl {
   }
 
   /** Waits until the next request may go, and counts it. */
-  private async turn(): Promise<void> {
+  private async turn(already?: () => boolean): Promise<void> {
     const paused = this.paused();
     if (paused) throw new Tell(paused);
     const { count, oldest } = this.store.lastHour(Date.now());
@@ -176,6 +182,7 @@ export class Lidl {
     const wait = Number(this.store.note("asked") ?? 0) + gap - Date.now();
     // A clock that was set back must not stop it for long
     if (wait > 0) await delay(Math.min(wait, gap));
+    if (already?.()) throw new Already();
     // Also shows, before Lidl ends a sign-in to give a new one, that the storage can be written
     this.store.countRequest(Date.now());
   }

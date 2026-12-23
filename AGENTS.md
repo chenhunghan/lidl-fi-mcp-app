@@ -35,6 +35,7 @@ On Cloudflare (`src/worker`):
 
 - `index.ts`: OAuth, limits, and which page. It passes an assistant's request on to one Durable Object, `object.ts`, which does everything else. Alarms bring the old receipts.
 - `vault.ts`: wrong PINs, limits, disconnected assistants. `keys.ts`: sealing and signing, synchronous too.
+- `landing.ts`: `/`, the only address that people have to know. It leads to whatever comes next, and tells strangers nothing more than whether the server is set up.
 - `way-in.ts`: the sign-in at Lidl. `lidl-pages.ts`: its pages. `mac.ts`: the script that `/mac` gives.
 - `words.ts`: every text on the pages, in both languages.
 - `wrangler.jsonc`: people's copies get resource ids written into it. Never rename a binding, the class or the objects "owner" and "keyring", and only add migrations.

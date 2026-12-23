@@ -70,5 +70,5 @@ On Cloudflare the server isn't on the person's computer, so it starts the sign-i
 
 ## From Cloudflare
 
-- Without a sign-in, Lidl's addresses answered a Worker as they do a computer at home: the sign-in's public description, and a 401 for receipts, coupons and stores (December 2026). With a sign-in it wasn't tried.
+- Without a sign-in, Lidl's addresses answered a Worker as they do a computer at home: the sign-in's public description, and a 401 for receipts, coupons and stores (December 2026). With a sign-in it answers them too: seen once, on 23 December 2026.
 - `fetch()` in Workers sends a GET or DELETE without content again when a connection that was used before breaks off, but not a POST (seen in `workerd`). So the DELETE for a coupon has the content `{}` there. Whether Lidl minds isn't known.

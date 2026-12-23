@@ -48,7 +48,7 @@ Everything is in `~/.lidl-fi-mcp-app` (another folder with `LIDL_FI_MCP_APP_DIR`
 
 ## On Cloudflare
 
-**Who gets in.** Your PIN is asked for before an assistant is connected, before anything about the sign-in at Lidl, and before the settings. After 5 wrong ones an address waits 15 minutes. After 50 in a day, from anywhere, no PIN works until some have aged out or you change it; connected assistants go on. A short PIN is only as good as these limits: choose one that isn't your birthday. After the PIN, the settings stay open in that browser for 15 minutes, or until you close them.
+**Who gets in.** Your PIN is asked for before an assistant is connected, before anything about the sign-in at Lidl, and before the settings. Without it, your server's address shows only how to connect an assistant or, while nothing from Lidl is saved, that it isn't set up yet. After 5 wrong ones an address waits 15 minutes. After 50 in a day, from anywhere, no PIN works until some have aged out or you change it; connected assistants go on. A short PIN is only as good as these limits: choose one that isn't your birthday. After the PIN, the settings stay open in that browser for 15 minutes, or until you close them.
 
 **Whose Lidl account.** Only someone who entered the PIN can start a sign-in, and only the answer to that one is taken. So nobody can put their own account on your server, or finish a sign-in that you didn't start. A sign-in is open for 20 minutes, and each code is sent to Lidl once.
 
