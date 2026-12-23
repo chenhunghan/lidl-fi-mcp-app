@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.0](https://github.com/chenhunghan/lidl-fi-mcp-app/compare/lidl-fi-mcp-app-v0.1.1...lidl-fi-mcp-app-v0.2.0) (2026-12-23)
+
+
+### Features
+
+* show at once that a pressed button's answer is on its way ([#7](https://github.com/chenhunghan/lidl-fi-mcp-app/issues/7)) ([923100b](https://github.com/chenhunghan/lidl-fi-mcp-app/commit/923100ba99dd03d9e2cadba0ad0f9a5eeb79a6c5))
+
+
+### Bug Fixes
+
+* let assistants use the newest protocol on Cloudflare too ([923100b](https://github.com/chenhunghan/lidl-fi-mcp-app/commit/923100ba99dd03d9e2cadba0ad0f9a5eeb79a6c5))
+* tell Muse that access is renewed at the token address too ([923100b](https://github.com/chenhunghan/lidl-fi-mcp-app/commit/923100ba99dd03d9e2cadba0ad0f9a5eeb79a6c5))
+
 ## [0.1.1](https://github.com/chenhunghan/lidl-fi-mcp-app/compare/lidl-fi-mcp-app-v0.1.0...lidl-fi-mcp-app-v0.1.1) (2026-12-23)
 
 
