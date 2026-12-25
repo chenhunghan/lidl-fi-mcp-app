@@ -113,7 +113,7 @@ export class Sync {
     const owner = this.owner();
     const coupons = readCoupons(await this.lidl.coupons(await this.homeStore()));
     this.store.sawCoupons(owner, coupons, today());
-    this.store.setNote("coupons", today());
+    this.store.setNoteOf(owner, "coupons", today());
     return coupons;
   }
 
@@ -121,8 +121,9 @@ export class Sync {
   async homeStore(): Promise<string | undefined> {
     const [day, code] = String(this.store.note("home") ?? "").split(" ");
     if (day === today()) return code;
+    const owner = this.owner();
     const found = readHomeStore(await this.lidl.homeStore());
-    this.store.setNote("home", found && `${today()} ${found}`);
+    this.store.setNoteOf(owner, "home", found && `${today()} ${found}`);
     return found;
   }
 
@@ -224,17 +225,17 @@ export class Sync {
       before = first;
       if (!last && !found.some((r) => r.id === listed)) {
         if (this.runs) {
-          this.store.setNote("listTop", top);
-          this.store.setNote("listPage", page + 1);
+          this.store.setNoteOf(owner, "listTop", top);
+          this.store.setNoteOf(owner, "listPage", page + 1);
         }
         continue;
       }
-      this.store.setNote("listed", top);
-      this.store.setNote("listTop", undefined);
-      this.store.setNote("listPage", undefined);
+      this.store.setNoteOf(owner, "listed", top);
+      this.store.setNoteOf(owner, "listTop", undefined);
+      this.store.setNoteOf(owner, "listPage", undefined);
       // It began in an earlier run, or the computer slept in between
       if (Date.now() - begun > LONG_MS) return this.readPages();
-      this.store.setNote("checked", begun);
+      this.store.setNoteOf(owner, "checked", begun);
       return;
     }
   }
@@ -276,7 +277,7 @@ export class Sync {
       if (this.runs && this.unfinished()) return await this.readList();
       // A coupon that's never seen can't be remembered, so look once a day
       if (this.store.note("coupons") !== today()) {
-        this.store.setNote("coupons", today());
+        this.store.setNoteOf(owner, "coupons", today());
         await this.coupons().catch((err: unknown) => {
           if (this.lidl.paused() || !(err instanceof Tell)) throw err;
         });

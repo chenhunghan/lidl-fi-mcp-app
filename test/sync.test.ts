@@ -419,6 +419,7 @@ describe("when something is wrong", () => {
     ["the list", /v2\/FI\/tickets/],
     ["a receipt", details],
     ["the coupons", /promotionslist/],
+    ["the home store", /favorite/],
   ])("deleting everything while %s is on its way brings nothing back", async (_, path) => {
     const { fake, folder, store, make } = await syncing();
     let deleted = 0;
@@ -430,7 +431,9 @@ describe("when something is wrong", () => {
     await quiet(folder);
     expect(deleted).toBeGreaterThan(0);
     expect(store.counts(OWNER)).toEqual({ all: 0, fetched: 0, given: 0 });
-    expect(onDisk(folder)).not.toMatch(/Banaani|Kahvi|Kuvitelma|Mielikuvitus|Juustot|2300601012025|refresh-/);
+    expect(onDisk(folder)).not.toMatch(/Banaani|Kahvi|Kuvitelma|Mielikuvitus|Juustot|2300601012025|FI0601|refresh-/);
+    // Only what keeps the program gentle with Lidl
+    expect(["listed", "listTop", "listPage", "checked", "coupons", "home"].filter((key) => store.note(key) !== undefined)).toEqual([]);
   });
 
   test.each([

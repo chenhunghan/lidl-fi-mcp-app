@@ -152,6 +152,12 @@ export class Store {
     if (value === undefined) this.run("DELETE FROM notes WHERE key = ?", key);
     else this.run("INSERT OR REPLACE INTO notes VALUES (?, ?)", key, value);
   }
+  /** A note about one person, not kept once everything was deleted, or someone else has signed in. */
+  setNoteOf(owner: string, key: string, value: string | number | undefined): void {
+    this.whole(() => {
+      if (this.owns(owner)) this.setNote(key, value);
+    });
+  }
 
   /** Counts a request, and says how many there were in the last hour before it. */
   countRequest(now: number): void {
