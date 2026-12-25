@@ -237,7 +237,7 @@ export function createServer({ store, lidl, sync, signIn }: Parts): McpServer {
     "lidl_offers",
     {
       title: "Offers in the person's store",
-      description: "Lists this week's offers in the store that the person chose in the Lidl Plus app.",
+      description: "Lists this week's offers in the store that the person chose in the Lidl Plus app. Only offers: it can't tell whether Lidl sells a product at its normal price, so no match means \"not on offer\", not \"not sold\".",
       inputSchema: z.object({ search: search.describe("Only those with these words in the product's name or category"), limit: limit(25, 60) }),
       annotations: READS,
     },

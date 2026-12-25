@@ -331,7 +331,11 @@ export function couponLine(c: Coupon, n: number | undefined): string {
 export function offerList(all: Offer[], store: string, options: { search?: string | undefined; limit: number }): string {
   const now = all.filter((o) => !o.ends || o.ends.slice(0, 10) >= today());
   const found = now.filter((o) => matching(options.search)({ name: `${o.title} ${o.category ?? ""}` }));
-  if (!found.length) return `No offers${options.search ? ` matching "${options.search}"` : ""} in ${store} now.`;
+  if (!found.length && options.search && now.length) {
+    // "Not on offer" must not be read as "not sold": Lidl's app has no list of the whole range
+    return `No offers matching "${options.search}" in ${store} now. This searched only the store's ${some(now.length, "current offer")}, not everything it sells: Lidl may well sell it at its normal price, and this server can't look that up. lidl_products tells whether the person has bought it. Names are in Finnish, so a shorter word may find more.`;
+  }
+  if (!found.length) return `Lidl lists no offers in ${store} now. That says nothing about what the store sells.`;
   const shown = found.slice(0, options.limit);
   const kinds = new Map<string, number>();
   for (const o of found) if (o.category) kinds.set(o.category, (kinds.get(o.category) ?? 0) + 1);

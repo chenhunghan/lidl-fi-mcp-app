@@ -370,7 +370,14 @@ Kotimaista Joulukinkku: 6.99 € (was 9.99 €, -30 %), n. 3 kg, until Thu 2099-
 Mandariini: -50 % 2. tuote, 1 kg, until Thu 2099-12-24`,
     );
     expect(await call("lidl_offers", { search: "liha" })).toMatch(/^1 offer matching "liha" in store FI0601:\nKotimaista Joulukinkku/);
+    // An offer that isn't found says nothing about what the store sells
+    expect(await call("lidl_offers", { search: "lohipyörykkä" })).toBe(
+      `No offers matching "lohipyörykkä" in store FI0601 now. This searched only the store's 2 current offers, not everything it sells: Lidl may well sell it at its normal price, and this server can't look that up. lidl_products tells whether the person has bought it. Names are in Finnish, so a shorter word may find more.`,
+    );
     expect(fake.asked(/offers/)).toHaveLength(1);
+    const none = await assistant();
+    none.fake.offers = [];
+    expect(await none.call("lidl_offers", { search: "lohi" })).toBe("Lidl lists no offers in store FI0601 now. That says nothing about what the store sells.");
     const other = await assistant();
     other.fake.home = null;
     expect(await other.call("lidl_offers")).toMatch(/^ERROR No store is chosen/);
