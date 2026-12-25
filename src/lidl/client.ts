@@ -111,7 +111,7 @@ export class Lidl {
   paused(): string | undefined {
     const until = Number(this.store.note("paused") ?? 0);
     if (until <= Date.now()) return undefined;
-    return `Lidl refused this program's requests, so it leaves Lidl alone until ${inFinland(until)} (Finnish time). Asking again before that doesn't help.`;
+    return `Lidl refused this program's requests, so it leaves Lidl alone until ${inFinland(until)} (Finnish time). Asking again before that doesn't help.${this.store.note("refusedWith") === 401 ? " If it goes on after that, signing in again may help." : ""}`;
   }
 
   // How it asks
@@ -144,6 +144,7 @@ export class Lidl {
         if (!(err instanceof Refused)) throw err;
         const before = Number(this.store.note("refusals") ?? 0);
         this.store.setNote("refusals", before + 1);
+        this.store.setNote("refusedWith", err.status);
         this.store.setNote("paused", Date.now() + pauseMs(err.status, err.retryAfter, before));
         throw new Tell(this.paused());
       }

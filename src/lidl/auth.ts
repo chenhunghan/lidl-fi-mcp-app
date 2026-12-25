@@ -63,7 +63,7 @@ export class Attempt {
     try {
       return readTokens(await ask(send, { grant_type: "authorization_code", code, redirect_uri: RETURN, code_verifier: this.secrets.verifier }));
     } catch (err) {
-      if (err instanceof Ended || err instanceof NoAnswer) throw new Tell("Lidl didn't accept the sign-in. It may have taken too long. Start again.");
+      if (err instanceof Ended || err instanceof NoAnswer || (err instanceof Refused && err.status === 401)) throw new Tell("Lidl didn't accept the sign-in. It may have taken too long. Start again.");
       throw err;
     }
   }
@@ -99,15 +99,15 @@ function ask(send: Send, form: Record<string, string>): Promise<Answer> {
 }
 
 function readTokens({ status, retryAfter, body }: Answer, before?: string): Tokens {
-  if (status === 403 || status === 429) throw new Refused(status, retryAfter);
   let answer: Record<string, unknown> = {};
   try {
-    answer = JSON.parse(body) as Record<string, unknown>;
+    answer = (JSON.parse(body) ?? {}) as Record<string, unknown>;
   } catch {
     // Said below
   }
   // Only this says the sign-in is over; anything else can be a fault that passes
-  if (status === 401 || (status === 400 && answer["error"] === "invalid_grant")) throw new Ended();
+  if (status >= 400 && status < 500 && answer["error"] === "invalid_grant") throw new Ended();
+  if (status === 401 || status === 403 || status === 429) throw new Refused(status, retryAfter);
   const { access_token: access, refresh_token: refresh = before, expires_in: seconds } = answer;
   if (status !== 200 || typeof access !== "string" || typeof refresh !== "string") throw new Unexpected(`status ${status} for a sign-in`);
   return { access, refresh, expires: Date.now() + (Number(seconds) > 0 ? Number(seconds) : 3600) * 1000 - 60_000 };
