@@ -182,7 +182,7 @@ describe("leaving Lidl alone", () => {
     fake.instead = (h) => (h.host === "accounts.lidl.com" ? (tries.push(Math.round((Date.now() - start) / 3_600_000)), { status, body }) : undefined);
     for (let minute = 0; minute < 3 * 1440; minute += 30) {
       vi.setSystemTime(start + minute * 60_000);
-      await expect(lidl.tickets(1)).rejects.toThrow(/leaves Lidl alone until .* signing in again may help\.$/);
+      await expect(lidl.tickets(1)).rejects.toThrow(/leaves Lidl alone until .* Signing in again may help, now\.$/);
     }
     expect(tries).toEqual([0, 2, 6, 14, 30, 54]);
     expect(store.account()?.refresh).toBe("first-refresh");
@@ -190,6 +190,58 @@ describe("leaving Lidl alone", () => {
     vi.setSystemTime(start + 80 * 3_600_000);
     expect(await lidl.tickets(1)).toMatchObject({ totalCount: 3 });
     expect(store.note("refusals")).toBeUndefined();
+  });
+
+  test("after a 401 the person can sign in again at once, which ends the pause, but not after a 403 or 429", async () => {
+    const { fake, folder, store, lidl } = await signedIn();
+    const signIn = async (instead: typeof fake.instead) => {
+      fake.instead = instead;
+      const attempt = new Attempt();
+      await lidl.finishSignIn(attempt, attempt.codeFrom(fake.signInAt(attempt.url))!);
+    };
+    const pause = () => ["paused", "refusals", "refusedWith"].map((n) => store.note(n));
+    const refuse = (status: number) => () => ({ status });
+    fake.instead = refuse(401);
+    await expect(lidl.tickets(1)).rejects.toThrow("Signing in again may help, now.");
+    const before = pause();
+    expect(before.slice(1)).toEqual([1, 401]);
+    // One that Lidl doesn't take either changes nothing, and nor does deleting everything
+    await expect(signIn(refuse(401))).rejects.toThrow("Lidl didn't accept the sign-in");
+    expect(pause()).toEqual(before);
+    fake.instead = () => undefined;
+    await expect(lidl.tickets(1)).rejects.toThrow("leaves Lidl alone until");
+    expect(fake.renewals).toEqual([]);
+    expect(fake.heard).toHaveLength(2);
+    store.forgetAll();
+    expect(pause()).toEqual(before);
+    expect(lidl.signInPaused()).toBeUndefined();
+    // It works: nothing is left of the pause
+    await signIn(() => undefined);
+    expect(pause()).toEqual([undefined, undefined, undefined]);
+    expect(await lidl.tickets(1)).toMatchObject({ totalCount: 3 });
+
+    for (const status of [429, 403]) {
+      store.signIn({ owner: OWNER, refresh: "old", access: null, expires: 0 });
+      fake.instead = refuse(401);
+      await expect(lidl.tickets(1)).rejects.toThrow("Lidl refused");
+      const until = Number(store.note("paused"));
+      // Another no stops the sign-in too, and never makes the pause shorter
+      await expect(signIn(refuse(status))).rejects.toThrow("leaves Lidl alone until");
+      expect(Number(store.note("paused"))).toBeGreaterThanOrEqual(until);
+      const asked = fake.heard.length;
+      await expect(signIn(() => undefined)).rejects.toThrow("leaves Lidl alone until");
+      expect(fake.heard).toHaveLength(asked);
+      for (const name of ["paused", "refusals", "refusedWith"]) store.setNote(name, undefined);
+    }
+
+    // The program's own limit holds for a sign-in too, also during that pause
+    store.signIn({ owner: OWNER, refresh: "old", access: null, expires: 0 });
+    fake.instead = refuse(401);
+    await expect(lidl.tickets(1)).rejects.toThrow("Lidl refused");
+    const db = new DatabaseSync(join(folder, "data.sqlite"));
+    db.exec(`WITH RECURSIVE n(i) AS (VALUES (1) UNION ALL SELECT i + 1 FROM n WHERE i < 600) INSERT INTO requests SELECT ${Date.now() - 1000} FROM n`);
+    db.close();
+    await expect(signIn(() => undefined)).rejects.toThrow("its own limit");
   });
 
   test.each([400, 401, 403])("but a sign-in that Lidl says has ended is forgotten, also with a %i", async (status) => {

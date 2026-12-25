@@ -81,7 +81,7 @@ export class WayIn {
       .finishSignIn(attempt, code, wanted)
       .then(
         (): Outcome => "done",
-        (): Outcome => (this.lidl.paused() ? "refused" : "failed"),
+        (): Outcome => (this.lidl.signInPaused() ? "refused" : "failed"),
       )
       .then((outcome) => {
         if (wanted()) this.open = { ...open, used, outcome };

@@ -178,6 +178,19 @@ describe("the same as on a person's own computer", () => {
     expect(await call(client, "lidl_sign_in")).toContain(`on a computer, not on a phone: ${at.origin}/lidl\n`);
   });
 
+  test("when Lidl doesn't renew the sign-in, the person can sign in again at once, and the answers come again", async () => {
+    const at = await server();
+    await at.signIn();
+    const client = await at.assistant(await at.connect(CLAUDE).then((c) => c.access_token));
+    at.lidl.instead = () => ({ status: 401 });
+    expect(await call(client, "lidl_coupons")).toContain("Signing in again may help, now.");
+    at.lidl.instead = () => undefined;
+    expect(await call(client, "lidl_coupons")).toContain("leaves Lidl alone until");
+    expect(await call(client, "lidl_sign_in")).toContain(`${at.origin}/lidl\n`);
+    expect((await at.signIn()).status).toBeLessThan(400);
+    expect(await call(client, "lidl_coupons")).toContain("Kahvit");
+  });
+
   test("a coupon whose change Lidl didn't answer isn't changed again", async () => {
     const at = await server();
     await at.signIn();

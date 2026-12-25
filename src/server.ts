@@ -258,7 +258,7 @@ export function createServer({ store, lidl, sync, signIn }: Parts): McpServer {
     },
     () =>
       answer(async () => {
-        const paused = lidl.paused();
+        const paused = lidl.signInPaused();
         if (paused) throw new Tell(paused);
         return `${await signIn.tell()}\nNever ask for their password, a code or an address in the chat.`;
       }),

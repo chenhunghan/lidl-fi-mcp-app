@@ -102,6 +102,22 @@ describe("signing in with the person's own browser", () => {
     expect(p.store.account()).toBeUndefined();
   });
 
+  test("during a pause because the sign-in wasn't renewed, the person can sign in again, and try again when that fails", async () => {
+    const p = await person();
+    p.store.signIn({ owner: "x", refresh: "old", access: null, expires: 0 });
+    p.fake.instead = () => ({ status: 401 });
+    await expect(p.lidl.tickets(1)).rejects.toThrow("Signing in again may help, now.");
+    const html = await p.see(await p.signIn.start(), "1 May it?", START);
+    p.lead(p.fake.signInAt(await p.atLidl(html)));
+    await until("a page about it", () => p.opened.length === 2);
+    const failed = await p.see(p.opened[1]!, "2 not accepted", "Lidl didn't accept the sign-in");
+    p.fake.instead = () => undefined;
+    p.lead(p.fake.signInAt(await p.atLidl(await (await p.get(p.link(failed, "start"))).text())));
+    await until("the last page", () => p.opened.length === 3);
+    expect(await p.signIn.ended()).toBe(true);
+    expect(p.lidl.paused()).toBeUndefined();
+  });
+
   test("a no from Lidl stops everything for a while", async () => {
     const p = await person();
     const html = await p.see(await p.signIn.start(), "1 May it?", START);

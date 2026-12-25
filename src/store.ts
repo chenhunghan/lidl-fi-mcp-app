@@ -107,7 +107,8 @@ export class Store {
     return this.whole(() => {
       if (!wanted()) return false;
       this.run("INSERT OR REPLACE INTO account VALUES (1, ?, ?, ?, ?)", account.owner, this.hidden(account.refresh), this.hidden(account.access), account.expires);
-      // A pause that Lidl asked for stays: it was for this program, not for the sign-in
+      // A pause that Lidl asked for stays: it was for this program, not for the sign-in. One because of the sign-in before ends with it
+      if (this.note("refusedWith") === 401) this.run("DELETE FROM notes WHERE key IN ('paused', 'refusals', 'refusedWith')");
       this.run("DELETE FROM notes WHERE key IN ('listed', 'listTop', 'listPage', 'checked', 'home', 'coupons', 'odd')");
       return true;
     });
@@ -138,7 +139,7 @@ export class Store {
   forgetAll(): void {
     this.whole(() => {
       for (const table of ["account", "receipts", "odd", "coupons", "stores"]) this.run(`DELETE FROM ${table}`);
-      this.run("DELETE FROM notes WHERE key NOT IN ('paused', 'refusals', 'asked')");
+      this.run("DELETE FROM notes WHERE key NOT IN ('paused', 'refusals', 'refusedWith', 'asked')");
     });
     this.db.scrub();
   }

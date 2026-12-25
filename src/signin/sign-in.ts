@@ -179,7 +179,7 @@ export class SignIn implements WayIn {
       () => {
         // Stopped or closed meanwhile: that stays
         if (!this.goesOn(pending)) return;
-        pending.outcome = this.lidl.paused() ? "refused" : "failed";
+        pending.outcome = this.lidl.signInPaused() ? "refused" : "failed";
         // The next try needs its own secrets
         pending.attempt = new Attempt();
       },

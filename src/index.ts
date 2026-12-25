@@ -61,7 +61,7 @@ async function runServer(folder: string): Promise<void> {
 
 async function signInHere(store: Store, folder: string): Promise<boolean> {
   const lidl = new Lidl(store, thisComputer(folder));
-  const paused = lidl.paused();
+  const paused = lidl.signInPaused();
   if (paused) throw new Tell(paused);
   const signIn = new SignIn(store, lidl, folder);
   tidy.push(() => signIn.close());
