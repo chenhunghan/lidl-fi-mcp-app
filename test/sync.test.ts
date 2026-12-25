@@ -212,6 +212,34 @@ describe("getting the receipts", () => {
     });
 
     test.each([
+      ["goes on in a later run on Cloudflare", { runs: RUNS }, 1],
+      ["went on after the computer had slept", {}, 0],
+    ])("a reading that %s has the newest too", async (_, options, inRuns) => {
+      const { fake, store, sync, make } = await many({ ...options, freshMs: 5 * 60_000 });
+      store.setNote("checked", 1);
+      const all = fake.visits;
+      fake.visits = all.slice(2);
+      const { now } = Date;
+      later(() => (Date.now = now));
+      fake.instead = (h) => {
+        if (h.query.get("pageNumber") !== "2") return undefined;
+        if (inRuns) return "hang up";
+        // A night has passed since the first page
+        Date.now = () => now() + 10 * 3_600_000;
+        fake.visits = all;
+        return undefined;
+      };
+      await sync.list();
+      if (inRuns) expect(sync.missing()[0]).toContain("Not up to date");
+      fake.instead = () => undefined;
+      fake.visits = all;
+      const next = inRuns ? make() : sync;
+      await next.list();
+      expect(next.missing()).toEqual([]);
+      expect(store.counts(OWNER).all).toBe(100);
+    });
+
+    test.each([
       ["on a computer", {}],
       ["on Cloudflare", { runs: RUNS }],
     ])("those that 0.2.0 left out come by themselves, also when that breaks off, %s", async (_, options) => {
@@ -465,7 +493,7 @@ describe("in short runs, as on Cloudflare", () => {
     expect(fake.asked(/v2\/FI\/tickets/)).toHaveLength(2);
     expect(make().missing().join()).toContain("50 found so far, so older ones are missing");
     await runs();
-    expect(fake.asked(/v2\/FI\/tickets/).map((h) => h.query.get("pageNumber"))).toEqual(["1", "2", "3", "4", "5", "6"]);
+    expect(fake.asked(/v2\/FI\/tickets/).map((h) => h.query.get("pageNumber"))).toEqual(["1", "2", "3", "4", "5", "6", "1"]);
     expect(store.counts(OWNER)).toEqual({ all: 130, fetched: 130, given: 0 });
     expect(fake.asked(details)).toHaveLength(130);
     // Pages or receipts, and the home store, the coupons and a renewal at most

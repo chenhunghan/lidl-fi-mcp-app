@@ -27,6 +27,8 @@ export interface SyncOptions {
 }
 
 const MOST_PAGES = 400;
+/** Reading the list takes some seconds. After longer than this, its first page may lack new ones */
+const LONG_MS = 60_000;
 
 export class Sync {
   private gapMs: number;
@@ -198,12 +200,13 @@ export class Sync {
     this.problem = undefined;
     const owner = this.owner();
     const listed = this.listed();
-    // Newer receipts only move the others to later pages, so none is missed by going on where the last run stopped
+    // Newer receipts only move the others to later pages, so no older one is missed by going on where the last run stopped
     let top = this.store.note("listTop");
     const from = top === undefined ? 1 : Number(this.store.note("listPage") ?? 1);
-    let [odd, before] = [Number((from > 1 && this.store.note("odd")) || 0), ""];
+    let [odd, before, begun] = [Number((from > 1 && this.store.note("odd")) || 0), "", 0];
     for (let page = from; page < from + (this.runs?.pages ?? MOST_PAGES) && this.canAsk(owner); page++) {
       const answer = (await this.lidl.tickets(page)) as { tickets?: unknown; totalCount?: unknown; size?: unknown } | null;
+      if (page === 1) begun = Date.now();
       const rows = answer?.tickets;
       if (!Array.isArray(rows)) throw new Unexpected("a list of receipts without receipts");
       const found = rows.flatMap((row) => summaryOf(row) ?? []);
@@ -229,7 +232,9 @@ export class Sync {
       this.store.setNote("listed", top);
       this.store.setNote("listTop", undefined);
       this.store.setNote("listPage", undefined);
-      this.store.setNote("checked", Date.now());
+      // It began in an earlier run, or the computer slept in between
+      if (Date.now() - begun > LONG_MS) return this.readPages();
+      this.store.setNote("checked", begun);
       return;
     }
   }
