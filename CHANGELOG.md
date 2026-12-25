@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.3](https://github.com/chenhunghan/lidl-fi-mcp-app/compare/lidl-fi-mcp-app-v0.3.2...lidl-fi-mcp-app-v0.3.3) (2026-12-25)
+
+
+### Bug Fixes
+
+* a refusal counts as soon as it begins, also when the rest is lost ([#15](https://github.com/chenhunghan/lidl-fi-mcp-app/issues/15)) ([57b21cf](https://github.com/chenhunghan/lidl-fi-mcp-app/commit/57b21cf68c9315e4c8bf555848d63faf45464a67))
+
 ## [0.3.2](https://github.com/chenhunghan/lidl-fi-mcp-app/compare/lidl-fi-mcp-app-v0.3.1...lidl-fi-mcp-app-v0.3.2) (2026-12-25)
 
 
