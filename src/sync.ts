@@ -145,11 +145,14 @@ export class Sync {
     else if (signedIn && !problem && this.listing) said.push("Lidl hasn't answered yet, so new receipts may be missing. Ask again in a minute.");
     if (contents) {
       const { all, fetched, given } = this.store.counts(owner, ...contents);
-      const left = all - fetched - given;
+      // Signed out or paused, nothing is tried again by itself
+      const resting = signedIn && !problem ? this.store.resting(owner, Date.now(), ...contents) : 0;
+      const left = all - fetched - given - resting;
       if (left > 0) {
         const minutes = Math.ceil((left * (this.gapMs * 1.2 + 500)) / 60_000);
         said.push(`Incomplete: only ${fetched} of these ${all} receipts have been read from Lidl.${signedIn && !problem ? ` The rest takes about ${minutes} min${this.lidl.place.condition}. Ask again then.` : ""}`);
       }
+      if (resting) said.push(`${resting} of these receipts couldn't be read from Lidl. The next try is a day after the last.`);
       if (given) said.push(`${given} of these receipts couldn't be read from Lidl.`);
     }
     const odd = this.store.leftOut(owner);

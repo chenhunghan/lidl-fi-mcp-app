@@ -181,6 +181,10 @@ export class Store {
       for (const id of odd) this.run("INSERT OR IGNORE INTO odd VALUES (?, ?)", owner, id);
     });
   }
+  /** How many couldn't be read, and are left alone for a day from then (nextToFetch) */
+  resting(owner: string, now: number, from = "", to = "9999"): number {
+    return this.all("SELECT n FROM receipts WHERE owner = ? AND source IS NULL AND tries < 3 AND tried >= ? AND at >= ? AND substr(at, 1, 10) <= ?", owner, now - 86_400_000, from, to).length;
+  }
   /** How many of Lidl's list aren't here because they weren't understood. One that was, on another day, is a receipt. */
   leftOut(owner: string): number {
     return Number(this.all("SELECT count(*) AS n FROM odd WHERE owner = ? AND id NOT IN (SELECT id FROM receipts WHERE owner = ?)", owner, owner)[0]?.["n"]);

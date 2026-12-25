@@ -377,6 +377,11 @@ describe("when something is wrong", () => {
     for (let i = 0; i < 3; i++) await make().contents();
     expect(store.counts(OWNER)).toEqual({ all: 3, fetched: 2, given: 0 });
     expect(fake.asked(new RegExp(odd))).toHaveLength(1);
+    // Asking again in a minute, as for the others, wouldn't help
+    const waiting = make();
+    await waiting.contents();
+    expect(waiting.missing(["", "9999"])).toEqual(["1 of these receipts couldn't be read from Lidl. The next try is a day after the last."]);
+    expect(waiting.missing(["2025-12-20", "2025-12-20"])).toEqual([]);
     const { n } = store.receipts(OWNER).find((r) => r.id === odd)!;
     for (const days of [2, 1]) store.failed(n, Date.now() - days * 86_400_000);
     const sync = make();
