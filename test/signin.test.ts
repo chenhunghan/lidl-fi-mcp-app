@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 import { describe, expect, test } from "vitest";
 import { thisComputer, tryLock } from "../src/files.js";
@@ -124,6 +125,122 @@ describe("signing in with the person's own browser", () => {
     await p.see(next, "1 May it?", START);
   });
 
+  test.each([
+    ["saying no", "OK, you weren't signed in"],
+    ["signing out", "This page has closed"],
+    ["deleting everything from another program", "This page has closed"],
+  ])("%s while Lidl answers isn't undone by the answer", async (how, last) => {
+    const p = await person();
+    const url = await p.signIn.start();
+    const go = p.fake.hold(/connect\/token/);
+    p.lead(p.fake.signInAt(await p.atLidl(await p.see(url, "1 May it?", START))));
+    await until("Lidl to be asked", () => p.fake.heard.length);
+    if (how === "saying no") expect(heading(await (await p.send(url, { choice: "no" })).text())).toBe("OK, you weren't signed in");
+    else if (how === "signing out") p.store.signOut();
+    else openStore(p.folder).forgetAll();
+    go();
+    await until("the last page", () => p.opened.length === 2);
+    expect(heading(await (await p.get(p.opened[1]!)).text())).toBe(last);
+    expect(p.store.account()).toBeUndefined();
+    if (how === "saying no") expect(await p.signIn.ended()).toBe(false);
+  });
+
+  test.each([
+    ["signing out", true],
+    ["signing out", false],
+    ["deleting everything from another program", true],
+    ["deleting everything from another program", false],
+  ])("%s while the person is at Lidl isn't undone when they come back (helper app: %s)", async (how, helper) => {
+    const p = await person({ helper });
+    const url = await p.signIn.start();
+    const byHand = p.link(await (await p.get(url)).text(), "by-hand");
+    const address = p.fake.signInAt(await p.atLidl(await (await p.get(byHand)).text()));
+    if (how === "signing out") p.store.signOut();
+    else openStore(p.folder).forgetAll();
+    if (helper) p.lead(address);
+    expect(heading(await (await p.send(byHand, { address })).text())).toBe("This page has closed");
+    expect(await p.signIn.ended()).toBe(false);
+    expect(p.fake.heard).toEqual([]);
+    expect(p.store.account()).toBeUndefined();
+    // Asked again, also at once and by another assistant, there's a new page that works
+    p.store.signOut();
+    const next = await p.signIn.start();
+    expect(next).not.toBe(url);
+    expect(heading(await (await p.get(next)).text())).toBe(START);
+  });
+
+  test("signing out while the page is being made closes it too", async () => {
+    const { folder, store, lidl } = await person();
+    let ready = (_: boolean): void => undefined;
+    let asked = false;
+    const signIn = new SignIn(store, lidl, folder, {
+      helper: () => {
+        asked = true;
+        return new Promise((resolve) => (ready = resolve));
+      },
+      open: () => undefined,
+    });
+    later(() => signIn.close());
+    const starting = signIn.start().catch((err: Error) => err.message);
+    await until("the helper app to be made", () => asked);
+    openStore(folder).forgetAll();
+    ready(false);
+    expect(await starting).toBe("The person signed out while the sign-in page was opening, so it's closed. If they want to sign in, use lidl_sign_in again.");
+    expect(await signIn.ended()).toBe(false);
+    const again = signIn.start();
+    await delay(300);
+    ready(false);
+    expect(heading(await (await fetch(await again, { headers: { "Accept-Language": "en" } })).text())).toBe(START);
+  });
+
+  test("another assistant can show the page while it's being made", async () => {
+    const one = await person();
+    let ready = (_: boolean): void => undefined;
+    const slow = new SignIn(one.store, one.lidl, one.folder, { helper: () => new Promise((resolve) => (ready = resolve)), open: () => undefined });
+    later(() => slow.close());
+    const starting = slow.start();
+    const page = one.get(await one.signIn.start());
+    await delay(300);
+    ready(false);
+    expect(heading(await (await page).text())).toBe(START);
+    await starting;
+  });
+
+  test("after signing out, another assistant opens a page of its own at once", async () => {
+    const one = await person();
+    const two = await person({ folder: one.folder });
+    const url = await one.signIn.start();
+    two.store.signOut();
+    const next = await two.signIn.start();
+    expect(next).not.toBe(url);
+    expect(heading(await (await two.get(next)).text())).toBe(START);
+  });
+
+  test("whoever begins to wait after the sign-in was saved, but before its page is tidied up, hears that it worked", async () => {
+    const one = await person();
+    const two = await person({ folder: one.folder });
+    const url = await one.signIn.start();
+    await two.signIn.start();
+    one.lead(one.fake.signInAt(await one.atLidl(await one.see(url, "1 May it?", START))));
+    await until("the sign-in", () => two.store.account()?.refresh);
+    expect(await two.signIn.ended()).toBe(true);
+  });
+
+  test("closing the assistant while Lidl answers keeps the sign-in, and ends soon when Lidl refuses it", async () => {
+    for (const refused of [false, true]) {
+      const p = await person();
+      const go = p.fake.hold(/connect\/token/);
+      const address = p.fake.signInAt(await p.atLidl(await p.see(await p.signIn.start(), "1 May it?", START)));
+      p.lead(refused ? address.replace(/code=[^&]+/, "code=old") : address);
+      await until("Lidl to be asked", () => p.fake.heard.length);
+      const closed = p.signIn.close();
+      go();
+      await closed;
+      expect(Boolean(p.store.account()?.refresh)).toBe(!refused);
+      delete process.env["FAKE_LIDL"];
+    }
+  });
+
   test("one that nobody finishes ends by itself", async () => {
     const p = await person({ openMs: 300 });
     const url = await p.signIn.start();
@@ -138,6 +255,24 @@ describe("signing in with the person's own browser", () => {
     expect(await one.signIn.start()).toBe(url);
     expect(await two.signIn.start()).toBe(url);
     expect(two.opened).toEqual([url]);
+  });
+
+  test.each([
+    ["signs in there", true],
+    ["says no there", false],
+  ])("whoever waits for a page that another assistant has open hears when the person %s", async (_, yes) => {
+    const one = await person();
+    const two = await person({ folder: one.folder });
+    const url = await one.signIn.start();
+    await two.signIn.start();
+    let ended: boolean | undefined;
+    const waiting = two.signIn.ended().then((done) => (ended = done));
+    await new Promise((r) => setTimeout(r, 500));
+    expect(ended).toBeUndefined();
+    if (yes) one.lead(one.fake.signInAt(await one.atLidl(await one.see(url, "1 May it?", START))));
+    else await one.send(url, { choice: "no" });
+    expect(await waiting).toBe(yes);
+    expect(Boolean(two.store.account()?.refresh)).toBe(yes);
   });
 });
 

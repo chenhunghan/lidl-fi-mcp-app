@@ -39,10 +39,11 @@ export async function lidlPages(request: Request, v: View, form: FormData | unde
       if ((await mine(env).startSignIn()) === "paused") return refusedPage(language);
       return Response.redirect(`${origin}/lidl?show=${isMac(request) ? "mac" : "hand"}`, 303);
     case "stop":
+      await mine(env).stopSignIn();
       return stoppedPage(language);
     case "sign-out":
       await mine(env).signOut(false);
-      return v.show({ title: w.signedOut, above: TICK, body: `<p>${w.receiptsStay}</p><div class="end">${goLink("/settings", w.back)}</div>` });
+      return v.show({ title: w.signedOut, above: TICK, body: `${saved ? `<p>${w.receiptsStay}</p>` : ""}<div class="end">${goLink("/settings", w.back)}</div>` });
     case "delete":
       await mine(env).signOut(true);
       return v.show({ title: w.deleted, above: TICK, body: `<div class="end">${goLink("/settings", w.back)}${ask(w.deletedQuestion, w.deletedAnswer)}</div>` });

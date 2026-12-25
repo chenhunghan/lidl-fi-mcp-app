@@ -71,5 +71,9 @@ export function utcTime(at: string): string {
 
 /** Days from one YYYY-MM-DD to another. */
 export const daysBetween = (from: string, to: string): number => Math.round((Date.parse(to.slice(0, 10)) - Date.parse(from.slice(0, 10))) / 86_400_000);
-export const addDays = (day: string, days: number): string => new Date(Date.parse(day) + days * 86_400_000).toISOString().slice(0, 10);
+/** The first day of the month that many months before the one of this day. */
+export const firstOfMonth = (day: string, before: number): string => {
+  const [year = 0, month = 1] = day.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1 - before, 1)).toISOString().slice(0, 10);
+};
 export const weekday = (day: string): string => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(day.slice(0, 10)).getUTCDay()] ?? "";

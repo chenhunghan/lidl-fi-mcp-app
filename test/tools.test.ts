@@ -1,5 +1,5 @@
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { thisComputer } from "../src/files.js";
 import { Lidl } from "../src/lidl/client.js";
 import { createServer } from "../src/server.js";
@@ -7,7 +7,7 @@ import { SignIn } from "../src/signin/sign-in.js";
 import { Sync } from "../src/sync.js";
 import { today } from "../src/units.js";
 import { type Bought, longHistory, type Printed, SECRETS, sumOf } from "./emulator/receipts.js";
-import { fill, later, onDisk, OWNER, signedIn } from "./support/setup.js";
+import { fill, later, onDisk, OWNER, signedIn, until } from "./support/setup.js";
 
 async function assistant() {
   const parts = await signedIn();
@@ -91,6 +91,17 @@ Total 5.81 €`,
     expect(await call("lidl_receipt")).toBe("Receipt #3, Sat 2025-12-20 00:30, store 702\nTotal 5.81 €\nIts lines weren't understood, so only the total is known. The person can look at it in the Lidl Plus app.");
   });
 
+  test("the newest one says when there may be a newer one, and one with a number doesn't", async () => {
+    const { fake, store, call } = await assistant();
+    await call("lidl_products");
+    store.setNote("checked", 1);
+    fake.instead = () => "hang up";
+    expect(await call("lidl_receipt")).toMatch(/^Receipt #3, [^]*\nTotal 5\.81 €\nNot up to date\. Lidl didn't answer/);
+    expect(await call("lidl_receipt", { receipt: 3 })).toMatch(/Total 5\.81 €$/);
+    store.signOut();
+    expect(await call("lidl_receipt")).toMatch(/\nTotal 5\.81 €\nSigned out: this is only what was saved before/);
+  });
+
   test("a wrong number or day is an answer, not a fault", async () => {
     const { call } = await assistant();
     expect(await call("lidl_receipt", { receipt: 99 })).toBe("ERROR There's no receipt #99. lidl_receipts lists them.");
@@ -123,6 +134,16 @@ describe("questions over time", () => {
     const { fake, call } = await assistant();
     fake.visits = [{ ...fake.visits[0]!, id: "now", date: `${today()}T08:00:00Z` }, { ...fake.visits[0]!, id: "old", date: "2020-01-01T10:00:00Z" }];
     expect(await call("lidl_spending")).toMatch(new RegExp(`^8\\.39 € on 1 receipt since \\d{4}-\\d{2}-01[^]*${today().slice(0, 7)} \\(so far\\): 8\\.39 €`));
+  });
+
+  test("the last 12 months are twelve also on the last day of a month", async () => {
+    const { fake, call } = await assistant();
+    fake.visits = Array.from({ length: 14 }, (_, i) => ({ ...fake.visits[0]!, id: `m${i}`, date: new Date(Date.UTC(2026, 4 - i, 10)).toISOString() }));
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-05-31T12:00:00Z") });
+    later(() => vi.useRealTimers());
+    const text = await call("lidl_spending");
+    expect(text).toMatch(/^100\.68 € on 12 receipts since 2025-06-01,/);
+    expect(text.match(/^\d{4}-\d{2}/gm)).toHaveLength(12);
   });
 
   test("what was bought in some days, and most often", async () => {
@@ -170,6 +191,29 @@ Coupons seen in the app since ${today()}, no use found: 1
 Juustot, -1,00 € 2 kpl: was active, valid to 2099-12-24
 Basis: the receipts. They don't say which discount line belongs to which name, so a name has an amount only where that's clear. Coupons are remembered only from ${today()} on, so earlier unused ones aren't known. This isn't a full history.`,
     );
+  });
+});
+
+describe("receipts that weren't understood", () => {
+  const LINES = ["lidl_products", "lidl_coupon_history", "lidl_price_history"];
+  const about = { lidl_price_history: { product: "kahvi" } } as Record<string, Record<string, unknown>>;
+
+  test("are said in every answer from their lines, only when they're in its days", async () => {
+    const { fake, call } = await assistant();
+    const odd = [fake.visits[0]!.id, fake.visits[1]!.id];
+    fake.instead = (h) => (odd.some((id) => h.path.endsWith(id)) ? { body: JSON.stringify({ receipt: "KAHVI 5,99" }) } : undefined);
+    for (const tool of LINES) {
+      expect(await call(tool, about[tool])).toMatch(/\n2 receipts weren't understood, so what was on them is missing here\.$/);
+      expect(await call(tool, { ...about[tool], to: "2025-12-16" })).toMatch(/\n1 receipt wasn't understood, so what was on it is missing here\.$/);
+      expect(await call(tool, { ...about[tool], from: "2025-12-19" })).not.toContain("understood");
+    }
+  });
+
+  test("and so are those that don't add up, but not a cent of rounding", async () => {
+    const { fake, call } = await assistant();
+    fake.visits[2]!.total = 700;
+    fake.visits[1]!.total = sumOf(fake.visits[1]!.list) - 1;
+    for (const tool of LINES) expect(await call(tool, about[tool])).toMatch(/\nOn 1 receipt the lines don't add up to the total, so something may be missing or wrong here\.$/);
   });
 });
 
@@ -297,11 +341,35 @@ describe("signing out", () => {
     const asked = fake.heard.length;
     expect(await call("lidl_products", { search: "banaani" })).toMatch(/Banaani: 2×[^]*Signed out: this is only what was saved before/);
     expect(await call("lidl_coupons")).toMatch(/^ERROR Nobody is signed in/);
-    expect(await call("lidl_sign_out", { delete_saved: true })).toContain("deleted too");
+    expect(await call("lidl_sign_out", { delete_saved: true })).toBe("Nobody was signed in. The saved receipts and coupons are deleted.");
     expect(await call("lidl_products")).toMatch(/^ERROR Nobody is signed in/);
     expect(store.counts(OWNER).all).toBe(0);
     expect(onDisk(folder)).not.toMatch(/Banaani|Kahvi|refresh-/);
     expect(fake.heard).toHaveLength(asked);
+  });
+
+  test("says that both are gone, when someone was signed in", async () => {
+    const { store, call } = await assistant();
+    await call("lidl_products");
+    expect(await call("lidl_sign_out", { delete_saved: true })).toBe("Signed out. The saved receipts and coupons are deleted too. Lidl itself isn't told.");
+    expect(store.counts(OWNER).all).toBe(0);
+  });
+
+  test("also ends a sign-in that's on its way, when nobody is signed in yet", async () => {
+    for (const delete_saved of [false, true]) {
+      const { fake, store, call, opened } = await assistant();
+      store.forgetAll();
+      await call("lidl_sign_in");
+      const url = opened[0]!;
+      const address = fake.signInAt((await fetch(url.replace("/start?", "/lidl?"), { redirect: "manual" })).headers.get("location")!);
+      const go = fake.hold(/connect\/token/);
+      const finishing = fetch(url.replace("/start?", "/by-hand?"), { method: "POST", headers: { Origin: new URL(url).origin }, body: new URLSearchParams({ address }) });
+      await until("Lidl to be asked", () => fake.heard.length);
+      expect(await call("lidl_sign_out", { delete_saved })).toMatch(delete_saved ? /^Nobody was signed in\. The saved receipts and coupons are deleted\.$/ : /^ERROR Nobody is signed in/);
+      go();
+      await finishing;
+      expect(store.account()).toBeUndefined();
+    }
   });
 
   test("another person's sign-in doesn't show the first one's receipts", async () => {
@@ -365,6 +433,41 @@ describe("what an assistant sees", () => {
     expect(await call("lidl_products")).toMatch(/… and \d+ more products\. Search for a name/);
     expect(await call("lidl_receipts")).toContain("… and 210 more older receipts.");
     expect(await call("lidl_receipt", { skip: 20, limit: 5 })).toContain("… and 5 more products. Ask again with skip 25.");
+  });
+
+  test("an answer that's too long is cut, but not what it says about what's missing", async () => {
+    const { fake, folder, store, call } = await assistant();
+    fake.visits = longHistory(50, 30).map((v) => ({ ...v, list: v.list.map((b) => ("name" in b ? { ...b, name: `${b.name} ja sen oikein hyvin pitkä nimi` } : b)) }));
+    fill(folder, fake.visits);
+    store.signOut();
+    const text = await call("lidl_products", { limit: 60 });
+    expect(text).toMatch(/\n… cut off here\. Ask for less at a time\.\nSigned out: this is only what was saved before\. [^\n]*$/);
+    expect(text.length).toBeLessThanOrEqual(6000);
+  });
+
+  test("a long receipt that's cut still says its total, and that its lines don't add up", async () => {
+    const { fake, call } = await assistant();
+    const [visit] = longHistory(1, 100);
+    const list = visit!.list.map((b) => ("name" in b ? { ...b, name: `${b.name} ja sen oikein hyvin pitkä nimi` } : b));
+    fake.visits = [{ ...visit!, list, total: sumOf(list) + 500 }];
+    for (const args of [{}, { receipt: 1 }]) {
+      const text = await call("lidl_receipt", { ...args, limit: 100 });
+      expect(text).toMatch(/\n… cut off here\. Ask for less at a time\.\nTotal [\d.]+ €\nWarning: the lines don't add up to the total, 5\.00 € is missing from them/);
+      expect(text.length).toBeLessThanOrEqual(6000);
+    }
+  });
+
+  test("many later returns don't take the place of the total", async () => {
+    const { fake, folder, store, call } = await assistant();
+    fake.visits = longHistory(1, 100);
+    fill(folder, fake.visits);
+    const { n, at, source } = store.receipts(OWNER)[0]!;
+    const refund = { at: "2025-12-21 10:00", lines: source!.lines! };
+    store.fetched(OWNER, n, { ...source!, refunds: Array.from({ length: 40 }, () => refund) }, at, undefined);
+    store.signOut();
+    const text = await call("lidl_receipt", { limit: 100 });
+    expect(text.length).toBeLessThanOrEqual(6000);
+    expect(text).toMatch(/\nTotal [\d.]+ €\n(Returned later[^\n]+\n){5}… and 35 more returns\. [^\n]+\nSigned out: this is only what was saved before\./);
   });
 
   test("signing in opens a page and never asks for anything in the chat", async () => {

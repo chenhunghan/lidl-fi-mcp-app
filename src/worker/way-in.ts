@@ -60,6 +60,11 @@ export class WayIn {
     return open && !open.used ? new Attempt(open).url : undefined;
   }
 
+  /** The person doesn't want to after all: an answer from Lidl that's still on its way isn't taken. */
+  stop(): void {
+    this.store.setNote("attempt", undefined);
+  }
+
   /** Ends it with the address that Lidl returned to. The same address again only says how it went. */
   async finish(address: string): Promise<Answer> {
     const { open } = this;
@@ -70,7 +75,7 @@ export class WayIn {
     const used = hash(code).toString("base64url");
     if (open.used) return open.used !== used ? "older" : ((await this.finishing) ?? open.outcome ?? "failed");
     this.open = { ...open, used };
-    // Signed out, or everything deleted, while Lidl answers: then nothing is saved
+    // Stopped, signed out, or everything deleted, while Lidl answers: then nothing is saved
     const wanted = () => this.open?.used === used;
     this.finishing = this.lidl
       .finishSignIn(attempt, code, wanted)

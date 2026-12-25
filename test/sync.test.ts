@@ -114,6 +114,17 @@ describe("getting the receipts", () => {
     expect(fake.asked(/v2\/FI\/tickets/)).toHaveLength(4);
   });
 
+  test("someone without receipts gets no warning, and then their first one", async () => {
+    const { fake, store, make } = await syncing({ freshMs: 0, gapMs: 60_000 });
+    const [first] = fake.visits.splice(0);
+    for (const count of [0, 1]) {
+      fake.visits = [first!].slice(0, count);
+      const sync = make();
+      await sync.list();
+      expect([sync.missing(), store.counts(OWNER).all]).toEqual([[], count]);
+    }
+  });
+
   test("goes on where it stopped", async () => {
     const { fake, store, make } = await syncing();
     fake.visits = longHistory(12, 2);
@@ -141,6 +152,134 @@ describe("getting the receipts", () => {
     await sync.list();
     expect(store.counts(OWNER).all).toBe(60);
     expect(sync.missing()).toEqual([]);
+  });
+
+  describe("more new ones than fit on a page", () => {
+    /** 40 are here from before, and 60 more are at Lidl now */
+    async function many(options: SyncOptions = {}) {
+      const parts = await syncing({ freshMs: 0, gapMs: 60_000, ...options });
+      const all = longHistory(100, 1);
+      parts.fake.visits = all.slice(60);
+      await parts.sync.list();
+      expect(parts.store.counts(OWNER).all).toBe(40);
+      parts.fake.visits = all;
+      return { ...parts, pages: () => parts.fake.asked(/v2\/FI\/tickets/).map((h) => h.query.get("pageNumber")).join(" ") };
+    }
+    const RUNS = { pages: 20, receipts: 10, wake: () => undefined };
+
+    test.each([
+      ["on a computer", {}],
+      ["on Cloudflare", { runs: RUNS }],
+    ])("a reading that breaks off in between leaves none out for good, %s", async (_, options) => {
+      for (const broken of ["2", "3"]) {
+        const { fake, store, sync, make, pages } = await many(options);
+        fake.instead = (h) => (h.query.get("pageNumber") === broken ? "hang up" : undefined);
+        await sync.list();
+        expect(sync.missing()[0]).toContain("Not up to date");
+        fake.instead = () => undefined;
+        const next = make();
+        await next.list();
+        expect(next.missing()).toEqual([]);
+        expect(store.counts(OWNER).all).toBe(100);
+        // And after that, only the first page again
+        const before = pages();
+        await next.list();
+        expect(pages()).toBe(`${before} 1`);
+      }
+    });
+
+    test("a purchase between two pages hides no others", async () => {
+      const { fake, store, sync } = await many();
+      const all = fake.visits;
+      fake.visits = all.slice(1);
+      fake.after = (h) => {
+        if (h.query.get("pageNumber") === "1") fake.visits = all;
+        return undefined;
+      };
+      await sync.list();
+      await sync.list();
+      expect(sync.missing()).toEqual([]);
+      expect(store.counts(OWNER).all).toBe(100);
+    });
+
+    test("an assistant that asks while another one is still reading has them all too", async () => {
+      const { folder, store, make } = await many();
+      const [place, two] = [thisComputer(folder), make()];
+      let turns = 0;
+      // The second one's whole reading comes between the first one's first page and its second
+      const alone: typeof place.alone = async (run) => {
+        if (++turns === 2) {
+          await two.list();
+          expect(two.missing()).toEqual([]);
+          expect(store.counts(OWNER).all).toBe(100);
+        }
+        return place.alone(run);
+      };
+      const one = new Sync(store, new Lidl(store, { ...place, alone }, { gapMs: 0 }), { ...FAST, freshMs: 0, gapMs: 60_000 });
+      later(() => one.stop());
+      await one.list();
+      expect(one.missing()).toEqual([]);
+      expect(turns).toBeGreaterThan(1);
+    });
+
+    test.each([
+      ["goes on in a later run on Cloudflare", { runs: RUNS }, 1],
+      ["went on after the computer had slept", {}, 0],
+    ])("a reading that %s has the newest too", async (_, options, inRuns) => {
+      const { fake, store, sync, make } = await many({ ...options, freshMs: 5 * 60_000 });
+      store.setNote("checked", 1);
+      const all = fake.visits;
+      fake.visits = all.slice(2);
+      const { now } = Date;
+      later(() => (Date.now = now));
+      fake.instead = (h) => {
+        if (h.query.get("pageNumber") !== "2") return undefined;
+        if (inRuns) return "hang up";
+        // A night has passed since the first page
+        Date.now = () => now() + 10 * 3_600_000;
+        fake.visits = all;
+        return undefined;
+      };
+      await sync.list();
+      if (inRuns) expect(sync.missing()[0]).toContain("Not up to date");
+      fake.instead = () => undefined;
+      fake.visits = all;
+      const next = inRuns ? make() : sync;
+      await next.list();
+      expect(next.missing()).toEqual([]);
+      expect(store.counts(OWNER).all).toBe(100);
+    });
+
+    test.each([
+      ["on a computer", {}],
+      ["on Cloudflare", { runs: RUNS }],
+    ])("those that 0.2.0 left out come by themselves, also when that breaks off, %s", async (_, options) => {
+      const { fake, folder, store, make, pages } = await many(options);
+      const wrong = () => {
+        const db = new DatabaseSync(join(folder, "data.sqlite"));
+        db.exec("DELETE FROM notes WHERE key IN ('listed', 'listTop', 'listPage'); INSERT INTO notes VALUES ('listed', 1); INSERT OR REPLACE INTO notes VALUES ('checked', 1)");
+        db.close();
+      };
+      await make().list();
+      const db = new DatabaseSync(join(folder, "data.sqlite"));
+      db.exec("DELETE FROM receipts WHERE n BETWEEN 70 AND 90");
+      db.close();
+      wrong();
+      expect(store.counts(OWNER).all).toBe(79);
+      fake.instead = (h) => (h.query.get("pageNumber") === "3" ? "hang up" : undefined);
+      const first = make();
+      await first.list();
+      expect(first.missing().join()).toContain("isn't fully read yet");
+      fake.instead = () => undefined;
+      const next = make();
+      await next.list();
+      expect(next.missing()).toEqual([]);
+      expect(store.counts(OWNER).all).toBe(100);
+      // Once: after that, only its start
+      const before = pages();
+      await make().list();
+      expect(pages()).toBe(`${before} 1`);
+    });
   });
 
   test("the days someone asks about come first, and their answer waits for no others", async () => {
@@ -186,6 +325,19 @@ describe("getting the receipts", () => {
     expect(sync.missing(["", "9999"]).join()).toMatch(/only \d of these 200 receipts have been read from Lidl\. The rest takes about 1\d min/);
   });
 
+  test("an answer that couldn't wait for Lidl says that new receipts may be missing", async () => {
+    const { fake, store, make } = await syncing({ freshMs: 0, gapMs: 60_000 });
+    await make().list();
+    fake.visits.unshift({ ...fake.visits[0]!, id: "new", date: "2025-12-22T10:00:00Z" });
+    const go = fake.hold(/v2\/FI\/tickets/);
+    const sync = make({ waitMs: 200 });
+    await sync.list();
+    expect(sync.missing()).toEqual(["Lidl hasn't answered yet, so new receipts may be missing. Ask again in a minute."]);
+    go();
+    await until("the new one", () => store.counts(OWNER).all === 4);
+    await until("nothing to be missing", () => !sync.missing().length);
+  });
+
   test("one receipt can be asked for before all others", async () => {
     const { fake, store, make } = await syncing();
     fake.visits = longHistory(30, 1);
@@ -225,6 +377,11 @@ describe("when something is wrong", () => {
     for (let i = 0; i < 3; i++) await make().contents();
     expect(store.counts(OWNER)).toEqual({ all: 3, fetched: 2, given: 0 });
     expect(fake.asked(new RegExp(odd))).toHaveLength(1);
+    // Asking again in a minute, as for the others, wouldn't help
+    const waiting = make();
+    await waiting.contents();
+    expect(waiting.missing(["", "9999"])).toEqual(["1 of these receipts couldn't be read from Lidl. The next try is a day after the last."]);
+    expect(waiting.missing(["2025-12-20", "2025-12-20"])).toEqual([]);
     const { n } = store.receipts(OWNER).find((r) => r.id === odd)!;
     for (const days of [2, 1]) store.failed(n, Date.now() - days * 86_400_000);
     const sync = make();
@@ -262,6 +419,7 @@ describe("when something is wrong", () => {
     ["the list", /v2\/FI\/tickets/],
     ["a receipt", details],
     ["the coupons", /promotionslist/],
+    ["the home store", /favorite/],
   ])("deleting everything while %s is on its way brings nothing back", async (_, path) => {
     const { fake, folder, store, make } = await syncing();
     let deleted = 0;
@@ -273,7 +431,9 @@ describe("when something is wrong", () => {
     await quiet(folder);
     expect(deleted).toBeGreaterThan(0);
     expect(store.counts(OWNER)).toEqual({ all: 0, fetched: 0, given: 0 });
-    expect(onDisk(folder)).not.toMatch(/Banaani|Kahvi|Kuvitelma|Mielikuvitus|Juustot|2300601012025|refresh-/);
+    expect(onDisk(folder)).not.toMatch(/Banaani|Kahvi|Kuvitelma|Mielikuvitus|Juustot|2300601012025|FI0601|refresh-/);
+    // Only what keeps the program gentle with Lidl
+    expect(["listed", "listTop", "listPage", "checked", "coupons", "home"].filter((key) => store.note(key) !== undefined)).toEqual([]);
   });
 
   test.each([
@@ -295,7 +455,7 @@ describe("when something is wrong", () => {
     await sync.contents();
     await sync.contents();
     expect(store.receipts("somebody-else").map((r) => [r.id, r.source?.kind])).toEqual([["of-somebody-else", "lines"]]);
-    expect(store.note("listed")).toBe(1);
+    expect(store.note("listed")).toBe("of-somebody-else");
     // Nothing of the first person's was asked for with the other sign-in
     expect(fake.asked(details)).toHaveLength(before + 1);
   });
@@ -316,6 +476,25 @@ describe("when something is wrong", () => {
     await sync.list();
     expect(store.counts(OWNER).all).toBe(1);
     expect(sync.missing()).toContain("1 entries in Lidl's list weren't understood and are left out.");
+  });
+
+  test("odd rows are counted also after the first reading, each once, until they're understood", async () => {
+    const { fake, make } = await syncing({ freshMs: 0, gapMs: 60_000 });
+    const row = (id: string, more = {}) => ({ id, date: "2025-12-19T10:00:00Z", totalAmount: 1, ...more });
+    let rows: unknown[] = [row("a")];
+    fake.instead = (h) => (h.path === "/api/v2/FI/tickets" ? { body: JSON.stringify({ tickets: rows, totalCount: rows.length, size: 25 }) } : undefined);
+    const said = async () => {
+      const sync = make();
+      await sync.list();
+      return sync.missing().join();
+    };
+    expect(await said()).toBe("");
+    rows = [row("c", { totalAmount: null }), row("b", { date: "today" }), ...rows];
+    for (let i = 0; i < 2; i++) expect(await said()).toBe("2 entries in Lidl's list weren't understood and are left out.");
+    rows = [{ total: 1 }, row("d"), row("c"), ...rows.slice(1)];
+    expect(await said()).toBe("2 entries in Lidl's list weren't understood and are left out.");
+    rows = rows.slice(1).map((r) => ({ ...(r as object), date: "2025-12-19T10:00:00Z" }));
+    expect(await said()).toBe("1 entries in Lidl's list weren't understood and are left out.");
   });
 
   test("an interface without pages, or without counts, ends too", async () => {
@@ -365,7 +544,7 @@ describe("in short runs, as on Cloudflare", () => {
     expect(fake.asked(/v2\/FI\/tickets/)).toHaveLength(2);
     expect(make().missing().join()).toContain("50 found so far, so older ones are missing");
     await runs();
-    expect(fake.asked(/v2\/FI\/tickets/).map((h) => h.query.get("pageNumber"))).toEqual(["1", "2", "3", "4", "5", "6"]);
+    expect(fake.asked(/v2\/FI\/tickets/).map((h) => h.query.get("pageNumber"))).toEqual(["1", "2", "3", "4", "5", "6", "1"]);
     expect(store.counts(OWNER)).toEqual({ all: 130, fetched: 130, given: 0 });
     expect(fake.asked(details)).toHaveLength(130);
     // Pages or receipts, and the home store, the coupons and a renewal at most

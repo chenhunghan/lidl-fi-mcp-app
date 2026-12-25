@@ -61,6 +61,7 @@ export class Store {
     db.run("CREATE TABLE IF NOT EXISTS requests (at INTEGER NOT NULL)");
     db.run(`CREATE TABLE IF NOT EXISTS receipts (n INTEGER PRIMARY KEY, owner TEXT NOT NULL, id TEXT NOT NULL, at TEXT NOT NULL, total INTEGER NOT NULL, store TEXT NOT NULL,
           coupons INTEGER, source TEXT, tries INTEGER NOT NULL DEFAULT 0, tried INTEGER NOT NULL DEFAULT 0, UNIQUE (owner, id))`);
+    db.run("CREATE TABLE IF NOT EXISTS odd (owner TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY (owner, id)) WITHOUT ROWID");
     db.run("CREATE TABLE IF NOT EXISTS stores (code TEXT PRIMARY KEY, name TEXT NOT NULL) WITHOUT ROWID");
     db.run("CREATE TABLE IF NOT EXISTS coupons (n INTEGER PRIMARY KEY, owner TEXT NOT NULL, id TEXT NOT NULL, coupon TEXT NOT NULL, first TEXT NOT NULL, last TEXT NOT NULL, active INTEGER NOT NULL, UNIQUE (owner, id))");
     this.whole(() => this.correct());
@@ -101,11 +102,14 @@ export class Store {
   }
   private hidden = (token: string | null): string | null => (token === null || !this.box ? token : this.box.seal(token));
 
-  signIn(account: Account): void {
-    this.whole(() => {
+  /** `wanted`: looked at in the same step, since another process may be signing out just now. False when it wasn't any more. */
+  signIn(account: Account, wanted = () => true): boolean {
+    return this.whole(() => {
+      if (!wanted()) return false;
       this.run("INSERT OR REPLACE INTO account VALUES (1, ?, ?, ?, ?)", account.owner, this.hidden(account.refresh), this.hidden(account.access), account.expires);
       // A pause that Lidl asked for stays: it was for this program, not for the sign-in
-      this.run("DELETE FROM notes WHERE key IN ('listed', 'listPage', 'checked', 'home', 'coupons', 'odd')");
+      this.run("DELETE FROM notes WHERE key IN ('listed', 'listTop', 'listPage', 'checked', 'home', 'coupons', 'odd')");
+      return true;
     });
   }
   /** Replaces the tokens that `old` gave, in one step. False when they aren't the current ones any more: signed out, or in again. */
@@ -121,7 +125,7 @@ export class Store {
     this.whole(() => {
       if (old !== undefined && this.account()?.refresh !== old) return;
       this.run("UPDATE account SET refresh = NULL, access = NULL, expires = 0");
-      if (old === undefined) this.setNote("attempt", undefined);
+      if (old === undefined) this.run("DELETE FROM notes WHERE key IN ('attempt', 'page')");
     });
   }
   /** Lidl refused the access token: the next request asks for a new one. */
@@ -133,7 +137,7 @@ export class Store {
   /** Everything about the person. The pause and the counted requests stay, so this can't be a way around them. */
   forgetAll(): void {
     this.whole(() => {
-      for (const table of ["account", "receipts", "coupons", "stores"]) this.run(`DELETE FROM ${table}`);
+      for (const table of ["account", "receipts", "odd", "coupons", "stores"]) this.run(`DELETE FROM ${table}`);
       this.run("DELETE FROM notes WHERE key NOT IN ('paused', 'refusals', 'asked')");
     });
     this.db.scrub();
@@ -147,6 +151,12 @@ export class Store {
   setNote(key: string, value: string | number | undefined): void {
     if (value === undefined) this.run("DELETE FROM notes WHERE key = ?", key);
     else this.run("INSERT OR REPLACE INTO notes VALUES (?, ?)", key, value);
+  }
+  /** A note about one person, not kept once everything was deleted, or someone else has signed in. */
+  setNoteOf(owner: string, key: string, value: string | number | undefined): void {
+    this.whole(() => {
+      if (this.owns(owner)) this.setNote(key, value);
+    });
   }
 
   /** Counts a request, and says how many there were in the last hour before it. */
@@ -169,14 +179,21 @@ export class Store {
     return this.account()?.owner === owner;
   }
 
-  /** Adds those of a page of Lidl's list that are new here, and says how many. */
-  addReceipts(owner: string, found: Pick<Saved, "id" | "at" | "total" | "store" | "coupons">[]): number {
-    return this.whole(() => {
-      if (!this.owns(owner)) return 0;
-      let added = 0;
-      for (const r of found) added += this.run("INSERT OR IGNORE INTO receipts (owner, id, at, total, store, coupons) VALUES (?, ?, ?, ?, ?, ?)", owner, r.id, r.at, r.total, r.store, r.coupons);
-      return added;
+  /** Adds those of a page of Lidl's list that are new here. `odd`: ids of those that weren't understood. */
+  addReceipts(owner: string, found: Pick<Saved, "id" | "at" | "total" | "store" | "coupons">[], odd: string[] = []): void {
+    this.whole(() => {
+      if (!this.owns(owner)) return;
+      for (const r of found) this.run("INSERT OR IGNORE INTO receipts (owner, id, at, total, store, coupons) VALUES (?, ?, ?, ?, ?, ?)", owner, r.id, r.at, r.total, r.store, r.coupons);
+      for (const id of odd) this.run("INSERT OR IGNORE INTO odd VALUES (?, ?)", owner, id);
     });
+  }
+  /** How many couldn't be read, and are left alone for a day from then (nextToFetch) */
+  resting(owner: string, now: number, from = "", to = "9999"): number {
+    return this.all("SELECT n FROM receipts WHERE owner = ? AND source IS NULL AND tries < 3 AND tried >= ? AND at >= ? AND substr(at, 1, 10) <= ?", owner, now - 86_400_000, from, to).length;
+  }
+  /** How many of Lidl's list aren't here because they weren't understood. One that was, on another day, is a receipt. */
+  leftOut(owner: string): number {
+    return Number(this.all("SELECT count(*) AS n FROM odd WHERE owner = ? AND id NOT IN (SELECT id FROM receipts WHERE owner = ?)", owner, owner)[0]?.["n"]);
   }
   /**
    * The next receipt to fetch: first those of the days someone asks about, then

@@ -52,7 +52,7 @@ Measured in December 2026 with Cloudflare's own simulator on a computer, not on 
 | --- | --- | --- |
 | Processor time for a page or an assistant's question, Worker and Durable Object together | 1 to 5 ms | 10 ms for the Worker, 30 s for the object |
 | Reading a receipt from Lidl's answer | 1 to 4 ms | the same 30 s |
-| Requests to Lidl in one run | about 23 at most | 50 |
+| Requests to Lidl in one run | about 23, and 43 at most by the program's own limits | 50 |
 | Rows read for each receipt or question, with 300 receipts saved | under 1,000 | 5 million a day |
 | The Worker's size | 2.0 MB, 0.4 MB compressed | 64 MB |
 | Starting it | 0.07 s | 1 s |

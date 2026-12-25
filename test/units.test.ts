@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { addDays, cents, daysBetween, euros, localTime, plain, storeTime, thousandths, utcTime, weekday } from "../src/units.js";
+import { cents, daysBetween, euros, firstOfMonth, localTime, plain, storeTime, thousandths, utcTime, weekday } from "../src/units.js";
 
 describe("money and amounts", () => {
   test.each([
@@ -59,7 +59,7 @@ describe("days and times", () => {
   test("aren't made up", () => expect(["19.12.2025", "2025-13-45", 5, null, ""].map(localTime)).toEqual(Array(5).fill(undefined)));
   test("can be counted", () => {
     expect(daysBetween("2025-12-15 17:02", "2025-12-20 00:30")).toBe(5);
-    expect(addDays("2025-12-31", 1)).toBe("2026-01-01");
+    expect([firstOfMonth("2025-12-31", 11), firstOfMonth("2026-03-31", 1), firstOfMonth("2026-05-31", 11), firstOfMonth("2026-01-01", 0)]).toEqual(["2025-01-01", "2026-02-01", "2025-06-01", "2026-01-01"]);
     expect(weekday("2025-12-19 23:59")).toBe("Fri");
   });
 });

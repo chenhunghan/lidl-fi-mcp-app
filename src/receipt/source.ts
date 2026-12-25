@@ -251,6 +251,10 @@ export function storeOf(ticket: unknown): { code: string; name: string } | undef
 /** "FI0123", "0123" and "123" are one store: the list of receipts and a receipt may write it differently. */
 export const storeKey = (code: string): string => code.trim().toUpperCase().replace(/^FI/, "").replace(/^0+(?=\d)/, "");
 
+/** Which row it is, for one that isn't understood: its id, or else a code of all that it says. */
+export const rowId = (row: unknown): string =>
+  isObject(row) && (typeof row["id"] === "string" || typeof row["id"] === "number") ? String(row["id"]) : createHash("sha256").update(JSON.stringify(row)).digest("base64url");
+
 /** One row of Lidl's list of receipts. */
 export function summaryOf(row: unknown): { id: string; at: string; total: number; store: string; coupons: number | null } | undefined {
   if (!isObject(row)) return undefined;

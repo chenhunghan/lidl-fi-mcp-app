@@ -33,6 +33,17 @@ const NOT_ADDING_UP = (cents: number): string =>
     ? `The lines and the total differ by ${euros(Math.abs(cents))}, which may be cash rounding.`
     : `Warning: the lines don't add up to the total, ${euros(Math.abs(cents))} ${cents > 0 ? "is missing from them" : "too much"}. Something on this receipt was misread or not understood, so check it in the Lidl Plus app.`;
 
+/** What an answer from the lines of several receipts must say about those that weren't understood. */
+export function unclear(visits: Visit[]): string[] {
+  const unknown = visits.filter((v) => v.source && !v.receipt).length;
+  // Up to 2 cents may be cash rounding
+  const wrong = visits.filter((v) => Math.abs(v.receipt?.missing ?? 0) > 2).length;
+  return [
+    ...(unknown ? [unknown === 1 ? "1 receipt wasn't understood, so what was on it is missing here." : `${unknown} receipts weren't understood, so what was on them is missing here.`] : []),
+    ...(wrong ? [`On ${some(wrong, "receipt")} the lines don't add up to the total, so something may be missing or wrong here.`] : []),
+  ];
+}
+
 /** Question: which visits were there? */
 export function receiptList(visits: Visit[], limit: number, period: string): string {
   if (!visits.length) return `No receipts ${period}.`;
@@ -52,11 +63,11 @@ export function receiptList(visits: Visit[], limit: number, period: string): str
 
 const total = (visits: Visit[]): number => visits.reduce((sum, v) => sum + v.total, 0);
 
-/** Question: what was bought at one visit? */
-export function oneReceipt(v: Visit, limit: number, skip: number): string {
+/** Question: what was bought at one visit? `notes` are said also when the rest is too long. */
+export function oneReceipt(v: Visit, limit: number, skip: number): { text: string; notes: string[] } {
   const head = `Receipt #${v.n}, ${weekday(v.at)} ${v.at}, ${v.storeName}`;
   const r = v.receipt;
-  if (!r) return joined(head, `Total ${euros(v.total)}`, v.source ? "Its lines weren't understood, so only the total is known. The person can look at it in the Lidl Plus app." : "What was on it hasn't been read from Lidl yet.");
+  if (!r) return { text: head, notes: [`Total ${euros(v.total)}`, v.source ? "Its lines weren't understood, so only the total is known. The person can look at it in the Lidl Plus app." : "What was on it hasn't been read from Lidl yet."] };
 
   const products = merged(r.items.filter((i) => i.kind === "product"));
   const shown = products.slice(skip, skip + limit);
@@ -64,7 +75,7 @@ export function oneReceipt(v: Visit, limit: number, skip: number): string {
   const [paid, back] = [deposits.filter((i) => i.sum > 0), deposits.filter((i) => i.sum < 0)].map((list) => list.reduce((sum, i) => sum + i.sum, 0)) as [number, number];
   const off = offOf(r);
   const said = v.source?.saved?.all;
-  return joined(
+  const text = joined(
     head,
     ...shown.map(itemLine),
     left(products.length, skip + shown.length, "products", `Ask again with skip ${skip + shown.length}.`),
@@ -78,10 +89,8 @@ export function oneReceipt(v: Visit, limit: number, skip: number): string {
       const amount = amountFor(u, v);
       return `${u.kind === "coupon" ? "Coupon" : "Offer"} used: ${nameOf(u)}${u.more ? ` (${u.more})` : ""}${amount === undefined ? "" : `, ${euros(-amount)}`}`;
     }),
-    `Total ${euros(v.total)}`,
-    r.missing !== 0 && NOT_ADDING_UP(r.missing),
-    ...refunds(v),
   );
+  return { text, notes: [`Total ${euros(v.total)}`, ...(r.missing === 0 ? [] : [NOT_ADDING_UP(r.missing)]), ...refunds(v)] };
 }
 
 function itemLine(i: Item): string {
@@ -103,12 +112,14 @@ function merged(items: Item[]): Item[] {
 }
 
 function refunds(v: Visit): string[] {
-  return (v.source?.refunds ?? []).flatMap((refund) => {
+  const all = v.source?.refunds ?? [];
+  const shown = all.slice(0, 5).map((refund) => {
     const items = read({ kind: "lines", lines: refund.lines }, 0)?.items ?? [];
     const names = [...new Set(items.map((i) => i.name))];
     const sum = items.reduce((all, i) => all + Math.abs(i.sum - saved(i.discounts)), 0);
-    return [`Returned later${refund.at ? `, ${day(refund.at)}` : ""}: ${names.slice(0, 10).join(", ") || "something that wasn't understood"}${sum ? ` (${euros(sum)})` : ""}. Not taken off the total above.`];
+    return `Returned later${refund.at ? `, ${day(refund.at)}` : ""}: ${names.slice(0, 10).join(", ") || "something that wasn't understood"}${sum ? ` (${euros(sum)})` : ""}. Not taken off the total above.`;
   });
+  return [...shown, left(all.length, shown.length, "returns", "They're in the Lidl Plus app.")].filter((l) => l !== undefined);
 }
 
 /** Question: how much is spent each month, and where? */

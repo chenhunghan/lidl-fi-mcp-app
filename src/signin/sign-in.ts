@@ -32,6 +32,8 @@ export function openInBrowser(url: string): void {
 
 interface Pending {
   secret: string;
+  /** Its first page. Kept in the store while it's open: signing out and deleting take it away, also in another assistant */
+  url: string;
   attempt: Attempt;
   /** Whether the helper app is there */
   ends: boolean;
@@ -44,13 +46,12 @@ interface Pending {
   shown: boolean;
 }
 
-/** The person can still finish it: after a failed try they can try again */
-const goesOn = ({ outcome }: Pending): boolean => outcome === "waiting" || outcome === "failed";
-
 export class SignIn implements WayIn {
   readonly does = "Opens a page in the browser on this computer, where the person signs in to Lidl themselves.";
   private web: Promise<{ origin: string; close: () => void }> | undefined;
   private pending: Pending | undefined;
+  /** The page of another assistant that was shown instead */
+  private shared: string | undefined;
   private starting: Promise<string> | undefined;
   private watching: Promise<void> | undefined;
 
@@ -75,17 +76,35 @@ export class SignIn implements WayIn {
   /** Waits until it has ended, one way or another. */
   async ended(): Promise<boolean> {
     const pending = this.pending;
+    if (!pending) return this.endedElsewhere();
     await this.watching;
-    if (pending?.outcome !== "done") return false;
+    if (pending.outcome !== "done") return false;
     // Its page must have loaded before the program ends
     for (const end = Date.now() + 5000; !pending.shown && Date.now() < end; ) await delay(50);
     await delay(300);
     return true;
   }
 
+  /** The page is another assistant's, which lets go of its lock when that has ended. */
+  private async endedElsewhere(): Promise<boolean> {
+    let lock;
+    while (!(lock = tryLock(join(this.folder, "sign-in.lock")))) await delay(LOOK_MS);
+    lock.release();
+    return this.shared !== undefined && this.store.note("signedInBy") === this.shared && Boolean(this.store.account()?.refresh);
+  }
+
+  private isWanted = (pending: Pending): boolean => pending.outcome !== "stopped" && this.store.note("page") === pending.url;
+
+  /** The person can still finish it: after a failed try they can try again, but not after signing out. */
+  private goesOn(pending: Pending): boolean {
+    const open = () => pending.outcome === "waiting" || pending.outcome === "failed";
+    if (open() && !this.isWanted(pending)) pending.outcome = "old";
+    return open();
+  }
+
   /** Ends one that's open, and takes the helper app away. */
   async close(): Promise<void> {
-    if (this.pending && goesOn(this.pending)) this.pending.outcome = "old";
+    if (this.pending && this.goesOn(this.pending)) this.pending.outcome = "old";
     await this.watching;
     (await this.web)?.close();
   }
@@ -96,31 +115,34 @@ export class SignIn implements WayIn {
 
   private async begin(): Promise<string> {
     const web = await (this.web ??= serve((ask) => this.page(ask)));
-    if (this.pending && goesOn(this.pending)) return this.links(web.origin, this.pending).start;
+    if (this.pending && this.goesOn(this.pending)) return this.pending.url;
     // One that has ended may still be tidying up
     await this.watching;
-    const lock = tryLock(join(this.folder, "sign-in.lock"));
-    if (!lock) return this.elsewhere();
-    // One from a process that was stopped leads nowhere
-    this.store.setNote("page", undefined);
-    const ends = await (this.options.helper ?? startHelper)(this.folder, RETURN_SCHEME);
-    this.pending = { secret: randomBytes(16).toString("base64url"), attempt: new Attempt(), ends, lock, outcome: "waiting", finishing: undefined, finished: undefined, shown: false };
-    const url = this.links(web.origin, this.pending).start;
+    const lock = await this.lockOrPage();
+    if (typeof lock === "string") return (this.shared = lock);
+    const secret = randomBytes(16).toString("base64url");
+    const url = this.links(web.origin, secret).start;
+    // Before the helper app is made, which takes a moment: signing out ends it from now on
     this.store.setNote("page", url);
+    const ends = await (this.options.helper ?? startHelper)(this.folder, RETURN_SCHEME);
+    this.pending = { secret, url, attempt: new Attempt(), ends, lock, outcome: "waiting", finishing: undefined, finished: undefined, shown: false };
     this.watching = this.watch(this.pending, web.origin);
+    if (this.pending.outcome === "old") throw new Tell("The person signed out while the sign-in page was opening, so it's closed. If they want to sign in, use lidl_sign_in again.");
     return url;
   }
 
-  /** Another assistant on this computer has the page open: the same one is shown. */
-  private async elsewhere(): Promise<string> {
+  /** When another assistant on this computer has a page open, the same one is shown. */
+  private async lockOrPage(): Promise<{ release(): void } | string> {
     for (const end = Date.now() + 10_000; Date.now() < end; await delay(100)) {
+      const lock = tryLock(join(this.folder, "sign-in.lock"));
+      if (lock) return lock;
       const page = this.store.note("page");
       if (page) return String(page);
     }
     throw new Tell("Another assistant on this computer is just signing in. Try again in a minute.");
   }
 
-  private links(origin: string, { secret }: Pending): Links {
+  private links(origin: string, secret: string): Links {
     const to = (path: string) => `${origin}/${path}?t=${secret}`;
     return { start: to("start"), lidl: to("lidl"), byHand: to("by-hand") };
   }
@@ -128,7 +150,7 @@ export class SignIn implements WayIn {
   /** Looks for the address that the helper app wrote down, until the sign-in has ended. */
   private async watch(pending: Pending, origin: string): Promise<void> {
     try {
-      for (const end = Date.now() + (this.options.openMs ?? OPEN_MS); goesOn(pending); await delay(LOOK_MS)) {
+      for (const end = Date.now() + (this.options.openMs ?? OPEN_MS); this.goesOn(pending); await delay(LOOK_MS)) {
         if (Date.now() > end) pending.outcome = "old";
         const address = pending.ends ? heardAddress(this.folder) : undefined;
         if (!address) continue;
@@ -148,9 +170,15 @@ export class SignIn implements WayIn {
   private finish(pending: Pending, code: string): Promise<void> {
     if (pending.finished === code && pending.finishing) return pending.finishing;
     pending.finished = code;
-    return (pending.finishing = this.lidl.finishSignIn(pending.attempt, code).then(
-      () => void (pending.outcome = "done"),
+    // Closing this assistant doesn't end it: the person has signed in
+    return (pending.finishing = this.lidl.finishSignIn(pending.attempt, code, () => this.isWanted(pending)).then(
       () => {
+        this.store.setNote("signedInBy", pending.url);
+        pending.outcome = "done";
+      },
+      () => {
+        // Stopped or closed meanwhile: that stays
+        if (!this.goesOn(pending)) return;
         pending.outcome = this.lidl.paused() ? "refused" : "failed";
         // The next try needs its own secrets
         pending.attempt = new Attempt();
@@ -160,9 +188,11 @@ export class SignIn implements WayIn {
 
   private async page(ask: Ask): Promise<Response> {
     const language = languageOf(ask.language);
+    // Another assistant may show it a moment before it's ready
+    await this.starting?.catch(() => undefined);
     const pending = this.pending;
     const [secret, given] = [Buffer.from(pending?.secret ?? ""), Buffer.from(ask.url.searchParams.get("t") ?? "")];
-    if (!pending || secret.length !== given.length || !timingSafeEqual(secret, given) || pending.outcome === "old") return oldPage(language);
+    if (!pending || secret.length !== given.length || !timingSafeEqual(secret, given) || (!this.goesOn(pending) && pending.outcome === "old")) return oldPage(language);
     if (pending.outcome === "done") {
       pending.shown = true;
       return donePage(language);
@@ -170,7 +200,7 @@ export class SignIn implements WayIn {
     if (pending.outcome === "refused") return refusedPage(language);
     if (pending.outcome === "stopped") return stoppedPage(language);
 
-    const links = this.links(ask.url.origin, pending);
+    const links = this.links(ask.url.origin, pending.secret);
     switch (ask.url.pathname) {
       case "/failed":
         return failedPage(language, links);

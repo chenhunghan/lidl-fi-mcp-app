@@ -122,7 +122,10 @@ describe.each(["en", "fi"] as const)("every page, in %s", (language) => {
     await see(send("/lidl", { action: "sign-out" }), w.signedOut);
     await see(get("/lidl"), w.yourReceipts);
     await see(get("/lidl?show=delete"), w.deleteTitle);
+    expect(await see(send("/lidl", { action: "sign-out" }), w.signedOut)).toContain(w.receiptsStay);
     await see(send("/lidl", { action: "delete" }), w.deleted);
+    // From a page that was still open
+    expect(await see(send("/lidl", { action: "sign-out" }), w.signedOut)).not.toContain(w.receiptsStay);
     await see(get("/lidl"), w.mayIt);
 
     at.lidl.instead = () => ({ status: 503 });
@@ -251,8 +254,8 @@ describe("the sign-in at Lidl is only the owner's", () => {
     await first;
   });
 
-  test("signing out or deleting while Lidl answers isn't undone by the answer", async () => {
-    for (const action of ["sign-out", "delete"]) {
+  test("saying no, signing out or deleting while Lidl answers isn't undone by the answer", async () => {
+    for (const action of ["stop", "sign-out", "delete"]) {
       const at = await server();
       const address = at.lidl.signInAt(await start(at));
       at.lidl.after = async () => void (await at.send("/lidl", { action }));

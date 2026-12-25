@@ -20,11 +20,12 @@ It doesn't pass for a browser, solve or avoid captchas, or get around a block. W
 | --- | --- |
 | The sign-in: a refresh token and an access token, and a code for whose it is | You sign out, or Lidl ends it |
 | Receipts: the lines of what was bought, names of used coupons and offers, how much was saved, time, total, store | You delete them |
-| Coupons it has seen, and when | You delete them |
+| Coupons it has seen, and when. The store you chose in the app | You delete them |
 | When it last asked Lidl, and how often in the last hour | It's replaced |
 
 - Of a printed receipt, the list of what was bought is kept. The payment, header and footer parts have card, terminal and loyalty numbers, and only three things are taken from them, each by its exact form: two totals of what was saved, and the time. Numbers of eight digits or more and starred numbers are covered in the lines that are kept.
 - Signing out forgets the sign-in here. Lidl isn't told; an unused one is said to end after about a month.
+- Deleting everything leaves, on purpose, the times of its last requests to Lidl and a pause after a refusal, so that deleting is no way around them. On Cloudflare, what isn't about Lidl stays too: a fingerprint of your PIN, the counts of wrong ones, and the connected assistants, which you disconnect in the settings.
 - Nothing is logged, and there's no telemetry.
 
 **Your assistant keeps what it was told**, in its chat history and by its company's rules. This program has no say in that.

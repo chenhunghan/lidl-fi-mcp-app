@@ -9,6 +9,7 @@ Ask Claude, ChatGPT, Muse or another AI assistant about your own Lidl Plus recei
 - Which coupons have I had, and what did they save?
 - Which coupons do I have now? Activate the cheese one.
 - What's on offer in my store this week?
+- Every Friday, tell me which coupons and offers fit what we usually buy.
 
 > **Unofficial.** It isn't from Lidl, and Lidl hasn't approved it. Read the next part before you use it.
 
@@ -20,7 +21,7 @@ Decide for yourself. [Lidl Plus's Finnish terms](https://www.lidl.fi/c/osallistu
 
 > On kiellettyä antaa kolmansille osapuolille pääsy tilillesi.
 
-In English: giving third parties access to your account is forbidden. The terms say nothing about programs like this one, and that isn't permission.
+In English: giving third parties access to your account is forbidden. The terms say nothing about programs like this one, and that isn't permission. A routine in your assistant is closer to automated use than a question is: whether to set one up is your decision too.
 
 **What Lidl could do:** Lidl could end your membership, and your coupons and benefits with it. It could refuse this program's requests, or change something so that this stops working. It may not warn you.
 
@@ -29,6 +30,7 @@ In English: giving third parties access to your account is forbidden. The terms 
 This is how it behaves:
 
 - Every request names this program in its User-Agent. It signs in the way Lidl's app does, and for coupons and offers it also sends the app's name and version, as other people's projects do. It never passes for a browser.
+- It has no schedule of its own. It asks Lidl when you sign in and when your assistant asks something, which can be a routine that you've set up. Once a day is enough for one.
 - One request at a time, with pauses. Old receipts are read once, slowly.
 - When Lidl says no, it stops for hours, and never looks for a way around.
 
@@ -108,7 +110,7 @@ Then ask your assistant to sign in to Lidl. A page opens in your browser. Press 
 
 It reads your receipts, coupons and offers. The first time, reading old receipts takes a while: about 3 minutes for 50. It goes on by itself, and continues from where it stopped.
 
-It can change one thing: it activates or deactivates a coupon, one at a time, when you ask. It can't order, scratch cards, or open boxes. Whether your assistant asks you first is up to the assistant.
+It can change one thing: it activates or deactivates a coupon, one at a time, when you ask or have said which ones it always may. It can't order, scratch cards, or open boxes. Your assistant is told to change a coupon only with your wish, but may read without asking you first. Whether it keeps to that is up to the assistant.
 
 ## What's kept
 
