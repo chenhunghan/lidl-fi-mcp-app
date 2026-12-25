@@ -125,7 +125,7 @@ export class Store {
     this.whole(() => {
       if (old !== undefined && this.account()?.refresh !== old) return;
       this.run("UPDATE account SET refresh = NULL, access = NULL, expires = 0");
-      if (old === undefined) this.setNote("attempt", undefined);
+      if (old === undefined) this.run("DELETE FROM notes WHERE key IN ('attempt', 'page')");
     });
   }
   /** Lidl refused the access token: the next request asks for a new one. */

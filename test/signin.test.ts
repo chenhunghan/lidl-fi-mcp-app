@@ -126,8 +126,8 @@ describe("signing in with the person's own browser", () => {
 
   test.each([
     ["saying no", "OK, you weren't signed in"],
-    ["signing out", "Lidl didn't accept the sign-in"],
-    ["deleting everything from another program", "Lidl didn't accept the sign-in"],
+    ["signing out", "This page has closed"],
+    ["deleting everything from another program", "This page has closed"],
   ])("%s while Lidl answers isn't undone by the answer", async (how, last) => {
     const p = await person();
     const url = await p.signIn.start();
@@ -142,6 +142,50 @@ describe("signing in with the person's own browser", () => {
     expect(heading(await (await p.get(p.opened[1]!)).text())).toBe(last);
     expect(p.store.account()).toBeUndefined();
     if (how === "saying no") expect(await p.signIn.ended()).toBe(false);
+  });
+
+  test.each([
+    ["signing out", true],
+    ["signing out", false],
+    ["deleting everything from another program", true],
+    ["deleting everything from another program", false],
+  ])("%s while the person is at Lidl isn't undone when they come back (helper app: %s)", async (how, helper) => {
+    const p = await person({ helper });
+    const url = await p.signIn.start();
+    const byHand = p.link(await (await p.get(url)).text(), "by-hand");
+    const address = p.fake.signInAt(await p.atLidl(await (await p.get(byHand)).text()));
+    if (how === "signing out") p.store.signOut();
+    else openStore(p.folder).forgetAll();
+    if (helper) p.lead(address);
+    expect(heading(await (await p.send(byHand, { address })).text())).toBe("This page has closed");
+    expect(await p.signIn.ended()).toBe(false);
+    expect(p.fake.heard).toEqual([]);
+    expect(p.store.account()).toBeUndefined();
+    // Asked again, also at once and by another assistant, there's a new page that works
+    p.store.signOut();
+    const next = await p.signIn.start();
+    expect(next).not.toBe(url);
+    expect(heading(await (await p.get(next)).text())).toBe(START);
+  });
+
+  test("after signing out, another assistant opens a page of its own at once", async () => {
+    const one = await person();
+    const two = await person({ folder: one.folder });
+    const url = await one.signIn.start();
+    two.store.signOut();
+    const next = await two.signIn.start();
+    expect(next).not.toBe(url);
+    expect(heading(await (await two.get(next)).text())).toBe(START);
+  });
+
+  test("whoever begins to wait after the sign-in was saved, but before its page is tidied up, hears that it worked", async () => {
+    const one = await person();
+    const two = await person({ folder: one.folder });
+    const url = await one.signIn.start();
+    await two.signIn.start();
+    one.lead(one.fake.signInAt(await one.atLidl(await one.see(url, "1 May it?", START))));
+    await until("the sign-in", () => two.store.account()?.refresh);
+    expect(await two.signIn.ended()).toBe(true);
   });
 
   test("closing the assistant while Lidl answers keeps the sign-in, and ends soon when Lidl refuses it", async () => {
