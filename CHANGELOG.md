@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.1](https://github.com/chenhunghan/lidl-fi-mcp-app/compare/lidl-fi-mcp-app-v0.3.0...lidl-fi-mcp-app-v0.3.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* don't say that a coupon is already not active when Lidl's list doesn't say it ([e03ae14](https://github.com/chenhunghan/lidl-fi-mcp-app/commit/e03ae1492ed6ca4f113a89fd5f4e229a9814d00f))
+* don't say that a coupon wasn't changed when Lidl's answer doesn't say so ([e03ae14](https://github.com/chenhunghan/lidl-fi-mcp-app/commit/e03ae1492ed6ca4f113a89fd5f4e229a9814d00f))
+* don't take an empty list of receipts for the whole list when it says it has some ([e03ae14](https://github.com/chenhunghan/lidl-fi-mcp-app/commit/e03ae1492ed6ca4f113a89fd5f4e229a9814d00f))
+* keep working when a page is closed while the server starts ([e03ae14](https://github.com/chenhunghan/lidl-fi-mcp-app/commit/e03ae1492ed6ca4f113a89fd5f4e229a9814d00f))
+* say when coupons weren't understood, instead of "no coupons" ([e03ae14](https://github.com/chenhunghan/lidl-fi-mcp-app/commit/e03ae1492ed6ca4f113a89fd5f4e229a9814d00f))
+* stay signed in when Lidl gives an odd answer while the sign-in is renewed ([e03ae14](https://github.com/chenhunghan/lidl-fi-mcp-app/commit/e03ae1492ed6ca4f113a89fd5f4e229a9814d00f))
+
 ## [0.3.0](https://github.com/chenhunghan/lidl-fi-mcp-app/compare/lidl-fi-mcp-app-v0.2.0...lidl-fi-mcp-app-v0.3.0) (2026-12-25)
 
 
