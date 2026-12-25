@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.2](https://github.com/chenhunghan/lidl-fi-mcp-app/compare/lidl-fi-mcp-app-v0.3.1...lidl-fi-mcp-app-v0.3.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* an offer that isn't found doesn't mean that Lidl doesn't sell it ([#13](https://github.com/chenhunghan/lidl-fi-mcp-app/issues/13)) ([f9df779](https://github.com/chenhunghan/lidl-fi-mcp-app/commit/f9df779b7d1de52e1446919618a0dffbef34829c))
+
 ## [0.3.1](https://github.com/chenhunghan/lidl-fi-mcp-app/compare/lidl-fi-mcp-app-v0.3.0...lidl-fi-mcp-app-v0.3.1) (2026-12-25)
 
 
