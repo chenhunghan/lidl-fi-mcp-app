@@ -18,6 +18,8 @@ Never ask for the person's Lidl password, codes or addresses with "callback" in 
 
 /** Lidl's names for products, coupons and offers could be long: no answer is longer than this */
 const MOST_CHARACTERS = 6000;
+const CUT = "\n… cut off here. Ask for less at a time.";
+const short = (text: string, most: number): string => (text.length > most ? `${text.slice(0, most - CUT.length)}${CUT}` : text);
 
 const READS = { readOnlyHint: true, openWorldHint: true } as const;
 const day = (what: string) => z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((d) => !Number.isNaN(Date.parse(d)), "No such day").optional().describe(what);
@@ -49,8 +51,7 @@ export function createServer({ store, lidl, sync, signIn }: Parts): McpServer {
   /** The answer, or what the person should hear when there's none. Other errors aren't shown: their text could hold personal data. */
   const answer = async (run: () => Promise<string>) => {
     try {
-      const text = await run();
-      return { content: [{ type: "text" as const, text: text.length > MOST_CHARACTERS ? `${text.slice(0, MOST_CHARACTERS)}\n… cut off here. Ask for less at a time.` : text }] };
+      return { content: [{ type: "text" as const, text: short(await run(), MOST_CHARACTERS) }] };
     } catch (err) {
       const text = err instanceof Tell ? err.message : "Something in this program went wrong. Nothing was changed at Lidl.";
       return { content: [{ type: "text" as const, text }], isError: true };
@@ -59,7 +60,11 @@ export function createServer({ store, lidl, sync, signIn }: Parts): McpServer {
 
   const { here } = lidl.place;
   const visits = (first?: string, last?: string): Visit[] => visitsOf(store.receipts(sync.owner(), first, last), store.storeNames());
-  const withNotes = (text: string, notes: string[]): string => [text, ...notes].join("\n");
+  /** What's missing is said also when the rest is too long */
+  const withNotes = (text: string, notes: string[]): string => {
+    const said = notes.map((n) => `\n${n}`).join("");
+    return short(text, MOST_CHARACTERS - said.length) + said;
+  };
 
   server.registerTool(
     "lidl_receipts",

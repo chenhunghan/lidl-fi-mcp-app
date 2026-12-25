@@ -401,6 +401,16 @@ describe("what an assistant sees", () => {
     expect(await call("lidl_receipt", { skip: 20, limit: 5 })).toContain("… and 5 more products. Ask again with skip 25.");
   });
 
+  test("an answer that's too long is cut, but not what it says about what's missing", async () => {
+    const { fake, folder, store, call } = await assistant();
+    fake.visits = longHistory(50, 30).map((v) => ({ ...v, list: v.list.map((b) => ("name" in b ? { ...b, name: `${b.name} ja sen oikein hyvin pitkä nimi` } : b)) }));
+    fill(folder, fake.visits);
+    store.signOut();
+    const text = await call("lidl_products", { limit: 60 });
+    expect(text).toMatch(/\n… cut off here\. Ask for less at a time\.\nSigned out: this is only what was saved before\. [^\n]*$/);
+    expect(text.length).toBeLessThanOrEqual(6000);
+  });
+
   test("signing in opens a page and never asks for anything in the chat", async () => {
     const { store, call, opened } = await assistant();
     store.forgetAll();
