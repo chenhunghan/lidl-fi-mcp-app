@@ -325,7 +325,7 @@ describe("coupons and offers", () => {
     const { fake, call } = await assistant();
     const good = { id: "c-coffee", title: "Kahvit", isActivated: false };
     const say = (...sections: unknown[]) => (fake.instead = (h) => (/promotionslist/.test(h.path) ? { body: JSON.stringify({ sections }) } : undefined));
-    for (const section of [{ promotions: "none" }, { promotions: { list: [good] } }, "x", { promotions: [{ ...good, isActivated: undefined }] }, { promotions: [{ ...good, isActivated: "yes" }] }]) {
+    for (const section of [{ promotions: "none" }, { promotions: { list: [good] } }, "x", { name: "AllStores", coupons: [good] }, { promotions: [{ ...good, isActivated: "yes" }] }]) {
       say(section);
       expect(await call("lidl_coupons")).toMatch(/^ERROR .*doesn't understand/);
       say({ promotions: [{ ...good, id: "c-tea" }] }, section, { promotions: [{ id: "c-new" }] });
@@ -335,13 +335,23 @@ describe("coupons and offers", () => {
     }
     say({ promotions: Array.from({ length: 60 }, (_, i) => ({ id: `c${i}`, title: "Tarjous ".repeat(14) + i, isActivated: false })) }, { promotions: "none" });
     expect(await call("lidl_coupons", { limit: 60 })).toMatch(/cut off here.*\nAt least 1 more in Lidl's list/s);
-    for (const sections of [[], [{ promotions: [] }], [{ promotions: null }, { name: "AllStores" }]]) {
+    for (const sections of [[], [{ promotions: [] }], [{ promotions: null }]]) {
       say(...sections);
       expect(await call("lidl_coupons")).toBe("No coupons right now.");
       // An empty section takes nothing from the others
       say({ promotions: [good] }, ...sections);
       expect(await call("lidl_coupons")).toMatch(/^1 coupon now, 0 active:\n#\d+ Kahvit$/);
     }
+  });
+
+  test.each([undefined, null])("a coupon without a word about being active (%s) is listed and can be activated, but isn't said to be not active already", async (isActivated) => {
+    const { fake, call } = await assistant();
+    fake.instead = (h) => (/promotionslist/.test(h.path) ? { body: JSON.stringify({ sections: [{ promotions: [{ id: "c-coffee", title: "Kahvit", isActivated: fake.coupons[0]!.isActivated || isActivated }] }] }) } : undefined);
+    expect(await call("lidl_coupons")).toBe("1 coupon now, 0 active:\n#1 Kahvit");
+    expect(await call("lidl_set_coupon", { coupon: 1, active: false })).toMatch(/^Lidl's list doesn't say whether #1 Kahvit is active, so nothing was changed\./);
+    expect(fake.asked(/activation/)).toEqual([]);
+    expect(await call("lidl_set_coupon", { coupon: 1, active: true })).toBe("Done: #1 Kahvit is active now. Checked in Lidl's list.");
+    expect(fake.asked(/activation/)).toHaveLength(1);
   });
 
   test("a coupon that has gone isn't changed", async () => {

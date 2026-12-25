@@ -37,6 +37,8 @@ export interface Coupon {
   /** Whether it says it can be used only in certain stores, online and so on */
   where?: string | undefined;
   active: boolean;
+  /** Lidl's list has no word about whether it's active */
+  unsaid?: true;
   /** Lidl says that it has been used */
   redeemed?: boolean | undefined;
   /** Codes of the ids that a receipt's discount may name (receipt/source.ts) */

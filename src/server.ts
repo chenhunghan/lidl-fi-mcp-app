@@ -216,6 +216,7 @@ export function createServer({ store, lidl, sync, signIn }: Parts): McpServer {
         const { coupons, odd } = await sync.coupons();
         const before = activeIn(coupons);
         if (before === undefined) throw new Tell(`Coupon #${coupon} (${known.title}) ${odd ? "wasn't found in Lidl's list, but a part of that wasn't understood" : "isn't in Lidl's list any more"}. Nothing was changed.`);
+        if (!active && coupons.find((c) => c.id === known.id)?.unsaid) return `Lidl's list doesn't say whether #${coupon} ${known.title} is active, so nothing was changed. The person can look at it in the Lidl Plus app.`;
         if (before === active) return `Nothing to change: #${coupon} ${known.title} is already ${wanted}.`;
         let unknown = false;
         try {

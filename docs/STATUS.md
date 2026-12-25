@@ -40,7 +40,7 @@ The program doesn't guess: where it matters, an answer that isn't understood is 
 | How returned bottles are printed, on a receipt and since April 2026 on one of their own | Knows them by their words, which are guesses. If the lines don't add up, says so, and by how much |
 | How a returned product is printed, and whether a return is also a receipt of its own in the list | Shows a linked return with the receipt, and doesn't take it off the sums |
 | How rounding is printed when paying in cash | If the lines don't add up to the total, says so, and by how much |
-| Whether the list says `isActivated` also for a coupon that isn't active | Counts one without it as not understood, and says so |
+| Whether the list says `isActivated` also for a coupon that isn't active | Lists one without it as not active. Asked to deactivate it, says that the list doesn't say, and changes nothing |
 | Whether `isRedeemed` is true for every used coupon. Only a coupon's own answer has it, not the list | Believes a yes, and remembers it. Says nothing about a no |
 | How far back Lidl keeps receipts | Reads the list to its end |
 | What happens on a Mac that has Lidl's own app installed | macOS chooses one of the two. If it's Lidl's, finish by hand |
