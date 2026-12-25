@@ -105,7 +105,7 @@ export class Store {
     this.whole(() => {
       this.run("INSERT OR REPLACE INTO account VALUES (1, ?, ?, ?, ?)", account.owner, this.hidden(account.refresh), this.hidden(account.access), account.expires);
       // A pause that Lidl asked for stays: it was for this program, not for the sign-in
-      this.run("DELETE FROM notes WHERE key IN ('listed', 'listPage', 'checked', 'home', 'coupons', 'odd')");
+      this.run("DELETE FROM notes WHERE key IN ('listed', 'listTop', 'listPage', 'checked', 'home', 'coupons', 'odd')");
     });
   }
   /** Replaces the tokens that `old` gave, in one step. False when they aren't the current ones any more: signed out, or in again. */
@@ -169,13 +169,11 @@ export class Store {
     return this.account()?.owner === owner;
   }
 
-  /** Adds those of a page of Lidl's list that are new here, and says how many. */
-  addReceipts(owner: string, found: Pick<Saved, "id" | "at" | "total" | "store" | "coupons">[]): number {
-    return this.whole(() => {
-      if (!this.owns(owner)) return 0;
-      let added = 0;
-      for (const r of found) added += this.run("INSERT OR IGNORE INTO receipts (owner, id, at, total, store, coupons) VALUES (?, ?, ?, ?, ?, ?)", owner, r.id, r.at, r.total, r.store, r.coupons);
-      return added;
+  /** Adds those of a page of Lidl's list that are new here. */
+  addReceipts(owner: string, found: Pick<Saved, "id" | "at" | "total" | "store" | "coupons">[]): void {
+    this.whole(() => {
+      if (!this.owns(owner)) return;
+      for (const r of found) this.run("INSERT OR IGNORE INTO receipts (owner, id, at, total, store, coupons) VALUES (?, ?, ?, ?, ?, ?)", owner, r.id, r.at, r.total, r.store, r.coupons);
     });
   }
   /**

@@ -78,7 +78,7 @@ export class Sync {
   async list(end = Date.now() + this.waitMs): Promise<void> {
     if (!this.canAsk()) return;
     const age = Date.now() - Number(this.store.note("checked") ?? 0);
-    if (this.store.note("listed") && age >= 0 && age < this.freshMs) return this.start();
+    if (this.listed() !== undefined && age >= 0 && age < this.freshMs) return this.start();
     void this.readList();
     await this.wait(() => !this.listing, end);
   }
@@ -139,7 +139,7 @@ export class Sync {
     const said: string[] = [];
     if (!signedIn) said.push("Signed out: this is only what was saved before. lidl_sign_in brings the rest.");
     else if (problem) said.push(`Not up to date. ${problem}`);
-    if (signedIn && !this.store.note("listed")) said.push(`Lidl's list of receipts isn't fully read yet: ${this.store.counts(owner).all} found so far, so older ones are missing.`);
+    if (signedIn && this.unfinished()) said.push(`Lidl's list of receipts isn't fully read yet: ${this.store.counts(owner).all} found so far, so older ones are missing.`);
     if (contents) {
       const { all, fetched, given } = this.store.counts(owner, ...contents);
       const left = all - fetched - given;
@@ -161,6 +161,19 @@ export class Sync {
     const account = this.store.account();
     return Boolean(account?.refresh) && (owner === undefined || account?.owner === owner) && !this.stopped.signal.aborted;
   }
+
+  /**
+   * The newest receipt when the list was last read: this one and all older ones
+   * are here. Whoever reads the list goes on until it comes, so nothing is left
+   * out when another reading broke off, or is still going on. Up to 0.2.0 it was
+   * only a 1, also when some were missing: then the list is read to its end again.
+   */
+  private listed(): string | undefined {
+    const id = this.store.note("listed");
+    return typeof id === "string" ? id : undefined;
+  }
+  /** Whether older receipts may be missing: it was never read to its end, or a run stopped in between */
+  private unfinished = (): boolean => this.listed() === undefined || this.store.note("listPage") !== undefined;
 
   private async wait(done: () => boolean, end: number): Promise<void> {
     while (!done() && Date.now() < end) await delay(this.lookMs);
@@ -184,10 +197,11 @@ export class Sync {
   private async readPages(): Promise<void> {
     this.problem = undefined;
     const owner = this.owner();
-    const complete = Boolean(this.store.note("listed"));
+    const listed = this.listed();
     // Newer receipts only move the others to later pages, so none is missed by going on where the last run stopped
-    const from = complete ? 1 : Number(this.store.note("listPage") ?? 1);
-    let [odd, before] = [Number((!complete && from > 1 && this.store.note("odd")) || 0), ""];
+    let top = this.store.note("listTop");
+    const from = top === undefined ? 1 : Number(this.store.note("listPage") ?? 1);
+    let [odd, before] = [Number((from > 1 && this.store.note("odd")) || 0), ""];
     for (let page = from; page < from + (this.runs?.pages ?? MOST_PAGES) && this.canAsk(owner); page++) {
       const answer = (await this.lidl.tickets(page)) as { tickets?: unknown; totalCount?: unknown; size?: unknown } | null;
       const rows = answer?.tickets;
@@ -196,21 +210,24 @@ export class Sync {
       if (rows.length && !found.length) throw new Unexpected("receipts without an id, date or total");
       odd += rows.length - found.length;
       if (!this.canAsk(owner)) return;
-      const added = this.store.addReceipts(owner, found);
+      this.store.addReceipts(owner, found);
       const first = found[0]?.id ?? "";
+      top ??= first;
       // The same page again: this interface doesn't have pages
       const last = rows.length === 0 || first === before || (Number(answer?.totalCount) >= 0 && Number(answer?.size) > 0 && page * Number(answer?.size) >= Number(answer?.totalCount));
       before = first;
-      // Once all were found, a page with nothing new means that the older ones are here too
-      if (!last && !(complete && added < found.length)) {
-        if (this.runs && !complete) {
+      const known = found.some((r) => r.id === listed);
+      if (!last && !known) {
+        if (this.runs) {
           this.store.setNote("odd", odd || undefined);
+          this.store.setNote("listTop", top);
           this.store.setNote("listPage", page + 1);
         }
         continue;
       }
-      if (!complete) this.store.setNote("odd", odd || undefined);
-      this.store.setNote("listed", 1);
+      if (!known) this.store.setNote("odd", odd || undefined);
+      this.store.setNote("listed", top);
+      this.store.setNote("listTop", undefined);
       this.store.setNote("listPage", undefined);
       this.store.setNote("checked", Date.now());
       return;
@@ -251,7 +268,7 @@ export class Sync {
     if (!lock) return void (await delay(500));
     try {
       const owner = this.owner();
-      if (this.runs && !this.store.note("listed")) return await this.readList();
+      if (this.runs && this.unfinished()) return await this.readList();
       // A coupon that's never seen can't be remembered, so look once a day
       if (this.store.note("coupons") !== today()) {
         this.store.setNote("coupons", today());
