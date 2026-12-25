@@ -160,6 +160,9 @@ export class LidlPlus extends DurableObject<Env> {
     wayIn.start();
     return "ready";
   }
+  async stopSignIn(): Promise<void> {
+    (await this.open()).wayIn.stop();
+  }
   async lidlAddress(): Promise<string | undefined> {
     return (await this.open()).wayIn.address();
   }

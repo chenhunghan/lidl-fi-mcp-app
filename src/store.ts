@@ -101,11 +101,14 @@ export class Store {
   }
   private hidden = (token: string | null): string | null => (token === null || !this.box ? token : this.box.seal(token));
 
-  signIn(account: Account): void {
-    this.whole(() => {
+  /** `wanted`: looked at in the same step, since another process may be signing out just now. False when it wasn't any more. */
+  signIn(account: Account, wanted = () => true): boolean {
+    return this.whole(() => {
+      if (!wanted()) return false;
       this.run("INSERT OR REPLACE INTO account VALUES (1, ?, ?, ?, ?)", account.owner, this.hidden(account.refresh), this.hidden(account.access), account.expires);
       // A pause that Lidl asked for stays: it was for this program, not for the sign-in
       this.run("DELETE FROM notes WHERE key IN ('listed', 'listTop', 'listPage', 'checked', 'home', 'coupons', 'odd')");
+      return true;
     });
   }
   /** Replaces the tokens that `old` gave, in one step. False when they aren't the current ones any more: signed out, or in again. */

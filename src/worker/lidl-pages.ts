@@ -39,6 +39,7 @@ export async function lidlPages(request: Request, v: View, form: FormData | unde
       if ((await mine(env).startSignIn()) === "paused") return refusedPage(language);
       return Response.redirect(`${origin}/lidl?show=${isMac(request) ? "mac" : "hand"}`, 303);
     case "stop":
+      await mine(env).stopSignIn();
       return stoppedPage(language);
     case "sign-out":
       await mine(env).signOut(false);

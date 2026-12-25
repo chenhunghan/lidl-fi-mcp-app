@@ -124,6 +124,41 @@ describe("signing in with the person's own browser", () => {
     await p.see(next, "1 May it?", START);
   });
 
+  test.each([
+    ["saying no", "OK, you weren't signed in"],
+    ["signing out", "Lidl didn't accept the sign-in"],
+    ["deleting everything from another program", "Lidl didn't accept the sign-in"],
+  ])("%s while Lidl answers isn't undone by the answer", async (how, last) => {
+    const p = await person();
+    const url = await p.signIn.start();
+    const go = p.fake.hold(/connect\/token/);
+    p.lead(p.fake.signInAt(await p.atLidl(await p.see(url, "1 May it?", START))));
+    await until("Lidl to be asked", () => p.fake.heard.length);
+    if (how === "saying no") expect(heading(await (await p.send(url, { choice: "no" })).text())).toBe("OK, you weren't signed in");
+    else if (how === "signing out") p.store.signOut();
+    else openStore(p.folder).forgetAll();
+    go();
+    await until("the last page", () => p.opened.length === 2);
+    expect(heading(await (await p.get(p.opened[1]!)).text())).toBe(last);
+    expect(p.store.account()).toBeUndefined();
+    if (how === "saying no") expect(await p.signIn.ended()).toBe(false);
+  });
+
+  test("closing the assistant while Lidl answers keeps the sign-in, and ends soon when Lidl refuses it", async () => {
+    for (const refused of [false, true]) {
+      const p = await person();
+      const go = p.fake.hold(/connect\/token/);
+      const address = p.fake.signInAt(await p.atLidl(await p.see(await p.signIn.start(), "1 May it?", START)));
+      p.lead(refused ? address.replace(/code=[^&]+/, "code=old") : address);
+      await until("Lidl to be asked", () => p.fake.heard.length);
+      const closed = p.signIn.close();
+      go();
+      await closed;
+      expect(Boolean(p.store.account()?.refresh)).toBe(!refused);
+      delete process.env["FAKE_LIDL"];
+    }
+  });
+
   test("one that nobody finishes ends by itself", async () => {
     const p = await person({ openMs: 300 });
     const url = await p.signIn.start();

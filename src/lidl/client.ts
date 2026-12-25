@@ -103,8 +103,7 @@ export class Lidl {
     return this.alone(async () => {
       await this.turn();
       const tokens = await attempt.finish(code, this.place.send);
-      if (!wanted()) throw new Tell("The sign-in was given up in the meantime.");
-      this.store.signIn({ owner: ownerOf(tokens.access), ...tokens });
+      if (!this.store.signIn({ owner: ownerOf(tokens.access), ...tokens }, wanted)) throw new Tell("The sign-in was given up in the meantime.");
     });
   }
 

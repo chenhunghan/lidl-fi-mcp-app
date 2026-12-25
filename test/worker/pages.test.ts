@@ -251,8 +251,8 @@ describe("the sign-in at Lidl is only the owner's", () => {
     await first;
   });
 
-  test("signing out or deleting while Lidl answers isn't undone by the answer", async () => {
-    for (const action of ["sign-out", "delete"]) {
+  test("saying no, signing out or deleting while Lidl answers isn't undone by the answer", async () => {
+    for (const action of ["stop", "sign-out", "delete"]) {
       const at = await server();
       const address = at.lidl.signInAt(await start(at));
       at.lidl.after = async () => void (await at.send("/lidl", { action }));

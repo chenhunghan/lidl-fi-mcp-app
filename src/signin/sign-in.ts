@@ -148,9 +148,17 @@ export class SignIn implements WayIn {
   private finish(pending: Pending, code: string): Promise<void> {
     if (pending.finished === code && pending.finishing) return pending.finishing;
     pending.finished = code;
-    return (pending.finishing = this.lidl.finishSignIn(pending.attempt, code).then(
-      () => void (pending.outcome = "done"),
+    // Signing out and deleting take this note away, also in another assistant. Closing this one doesn't: the person has signed in
+    this.store.setNote("attempt", pending.secret);
+    const wanted = () => pending.outcome !== "stopped" && this.store.note("attempt") === pending.secret;
+    return (pending.finishing = this.lidl.finishSignIn(pending.attempt, code, wanted).then(
       () => {
+        this.store.setNote("attempt", undefined);
+        pending.outcome = "done";
+      },
+      () => {
+        // Stopped or closed meanwhile: that stays
+        if (!goesOn(pending)) return;
         pending.outcome = this.lidl.paused() ? "refused" : "failed";
         // The next try needs its own secrets
         pending.attempt = new Attempt();

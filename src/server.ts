@@ -267,9 +267,11 @@ export function createServer({ store, lidl, sync, signIn }: Parts): McpServer {
     },
     ({ delete_saved }) =>
       answer(async () => {
-        if (!store.account()) throw new SignedOut(nobody(here));
+        const known = store.account();
+        // Also when nobody is signed in yet: one may be on its way
         if (delete_saved) store.forgetAll();
         else store.signOut();
+        if (!known) throw new SignedOut(nobody(here));
         return `Signed out. ${delete_saved ? "The saved receipts and coupons are deleted too." : `Saved receipts and coupons stay ${here}.`} Lidl itself isn't told.`;
       }),
   );

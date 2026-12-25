@@ -7,7 +7,7 @@ import { SignIn } from "../src/signin/sign-in.js";
 import { Sync } from "../src/sync.js";
 import { today } from "../src/units.js";
 import { type Bought, longHistory, type Printed, SECRETS, sumOf } from "./emulator/receipts.js";
-import { fill, later, onDisk, OWNER, signedIn } from "./support/setup.js";
+import { fill, later, onDisk, OWNER, signedIn, until } from "./support/setup.js";
 
 async function assistant() {
   const parts = await signedIn();
@@ -336,6 +336,23 @@ describe("signing out", () => {
     expect(store.counts(OWNER).all).toBe(0);
     expect(onDisk(folder)).not.toMatch(/Banaani|Kahvi|refresh-/);
     expect(fake.heard).toHaveLength(asked);
+  });
+
+  test("also ends a sign-in that's on its way, when nobody is signed in yet", async () => {
+    for (const delete_saved of [false, true]) {
+      const { fake, store, call, opened } = await assistant();
+      store.forgetAll();
+      await call("lidl_sign_in");
+      const url = opened[0]!;
+      const address = fake.signInAt((await fetch(url.replace("/start?", "/lidl?"), { redirect: "manual" })).headers.get("location")!);
+      const go = fake.hold(/connect\/token/);
+      const finishing = fetch(url.replace("/start?", "/by-hand?"), { method: "POST", headers: { Origin: new URL(url).origin }, body: new URLSearchParams({ address }) });
+      await until("Lidl to be asked", () => fake.heard.length);
+      expect(await call("lidl_sign_out", { delete_saved })).toMatch(/^ERROR Nobody is signed in/);
+      go();
+      await finishing;
+      expect(store.account()).toBeUndefined();
+    }
   });
 
   test("another person's sign-in doesn't show the first one's receipts", async () => {
