@@ -96,7 +96,8 @@ export function createServer({ store, lidl, sync, signIn }: Parts): McpServer {
         await sync.one(n);
         const visit = visits().find((v) => v.n === n);
         if (!visit) throw new Tell(`There's no receipt #${n}. lidl_receipts lists them.`);
-        return oneReceipt(visit, limit, skip);
+        // Whether there's a newer one matters only when the newest was asked for
+        return withNotes(oneReceipt(visit, limit, skip), receipt === undefined ? sync.missing() : []);
       }),
   );
 

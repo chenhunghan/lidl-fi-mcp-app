@@ -91,6 +91,17 @@ Total 5.81 €`,
     expect(await call("lidl_receipt")).toBe("Receipt #3, Sat 2025-12-20 00:30, store 702\nTotal 5.81 €\nIts lines weren't understood, so only the total is known. The person can look at it in the Lidl Plus app.");
   });
 
+  test("the newest one says when there may be a newer one, and one with a number doesn't", async () => {
+    const { fake, store, call } = await assistant();
+    await call("lidl_products");
+    store.setNote("checked", 1);
+    fake.instead = () => "hang up";
+    expect(await call("lidl_receipt")).toMatch(/^Receipt #3, [^]*\nTotal 5\.81 €\nNot up to date\. Lidl didn't answer/);
+    expect(await call("lidl_receipt", { receipt: 3 })).toMatch(/Total 5\.81 €$/);
+    store.signOut();
+    expect(await call("lidl_receipt")).toMatch(/\nTotal 5\.81 €\nSigned out: this is only what was saved before/);
+  });
+
   test("a wrong number or day is an answer, not a fault", async () => {
     const { call } = await assistant();
     expect(await call("lidl_receipt", { receipt: 99 })).toBe("ERROR There's no receipt #99. lidl_receipts lists them.");
