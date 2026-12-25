@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.3.0](https://github.com/chenhunghan/lidl-fi-mcp-app/compare/lidl-fi-mcp-app-v0.2.0...lidl-fi-mcp-app-v0.3.0) (2026-12-25)
+
+
+### Features
+
+* assistants may use this in routines, and are told to be proactive ([53521e8](https://github.com/chenhunghan/lidl-fi-mcp-app/commit/53521e85dc40cc075cbb31eb11b2680d1bb63421))
+
+
+### Bug Fixes
+
+* close an open sign-in page when the person signs out or deletes everything ([53521e8](https://github.com/chenhunghan/lidl-fi-mcp-app/commit/53521e85dc40cc075cbb31eb11b2680d1bb63421))
+* count twelve months, not eleven, on the last days of a month ([53521e8](https://github.com/chenhunghan/lidl-fi-mcp-app/commit/53521e85dc40cc075cbb31eb11b2680d1bb63421))
+* delete also which store the person chose, when Lidl was just asked for it ([53521e8](https://github.com/chenhunghan/lidl-fi-mcp-app/commit/53521e85dc40cc075cbb31eb11b2680d1bb63421))
+* don't say that receipts are still there when they were deleted from another page ([53521e8](https://github.com/chenhunghan/lidl-fi-mcp-app/commit/53521e85dc40cc075cbb31eb11b2680d1bb63421))
+* don't say to ask again in a minute for a receipt that's next tried a day later ([53521e8](https://github.com/chenhunghan/lidl-fi-mcp-app/commit/53521e85dc40cc075cbb31eb11b2680d1bb63421))
+* don't sign in after all when the person said no, signed out or deleted everything meanwhile ([53521e8](https://github.com/chenhunghan/lidl-fi-mcp-app/commit/53521e85dc40cc075cbb31eb11b2680d1bb63421))
+* get receipts that were left out after reading Lidl's list broke off ([53521e8](https://github.com/chenhunghan/lidl-fi-mcp-app/commit/53521e85dc40cc075cbb31eb11b2680d1bb63421))
+* include the newest receipts when reading a long list went on later ([53521e8](https://github.com/chenhunghan/lidl-fi-mcp-app/commit/53521e85dc40cc075cbb31eb11b2680d1bb63421))
+* say how many entries of Lidl's list weren't understood, also of new ones ([53521e8](https://github.com/chenhunghan/lidl-fi-mcp-app/commit/53521e85dc40cc075cbb31eb11b2680d1bb63421))
+* say that everything saved was deleted, also when nobody was signed in ([53521e8](https://github.com/chenhunghan/lidl-fi-mcp-app/commit/53521e85dc40cc075cbb31eb11b2680d1bb63421))
+* say that new receipts may be missing when Lidl is slow to answer ([53521e8](https://github.com/chenhunghan/lidl-fi-mcp-app/commit/53521e85dc40cc075cbb31eb11b2680d1bb63421))
+* say the total and what doesn't add up also when a long receipt gets cut ([53521e8](https://github.com/chenhunghan/lidl-fi-mcp-app/commit/53521e85dc40cc075cbb31eb11b2680d1bb63421))
+* say what's missing also in an answer that's too long and gets cut ([53521e8](https://github.com/chenhunghan/lidl-fi-mcp-app/commit/53521e85dc40cc075cbb31eb11b2680d1bb63421))
+* say when products, prices or savings lack receipts that weren't understood ([53521e8](https://github.com/chenhunghan/lidl-fi-mcp-app/commit/53521e85dc40cc075cbb31eb11b2680d1bb63421))
+* say when the newest receipt may not be the newest ([53521e8](https://github.com/chenhunghan/lidl-fi-mcp-app/commit/53521e85dc40cc075cbb31eb11b2680d1bb63421))
+* wait in the terminal for a sign-in page that an assistant has open ([53521e8](https://github.com/chenhunghan/lidl-fi-mcp-app/commit/53521e85dc40cc075cbb31eb11b2680d1bb63421))
+
 ## [0.2.0](https://github.com/chenhunghan/lidl-fi-mcp-app/compare/lidl-fi-mcp-app-v0.1.1...lidl-fi-mcp-app-v0.2.0) (2026-12-23)
 
 
