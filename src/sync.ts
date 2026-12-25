@@ -142,6 +142,7 @@ export class Sync {
     if (!signedIn) said.push("Signed out: this is only what was saved before. lidl_sign_in brings the rest.");
     else if (problem) said.push(`Not up to date. ${problem}`);
     if (signedIn && this.unfinished()) said.push(`Lidl's list of receipts isn't fully read yet: ${this.store.counts(owner).all} found so far, so older ones are missing.`);
+    else if (signedIn && !problem && this.listing) said.push("Lidl hasn't answered yet, so new receipts may be missing. Ask again in a minute.");
     if (contents) {
       const { all, fetched, given } = this.store.counts(owner, ...contents);
       const left = all - fetched - given;

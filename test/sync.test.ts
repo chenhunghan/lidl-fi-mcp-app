@@ -314,6 +314,19 @@ describe("getting the receipts", () => {
     expect(sync.missing(["", "9999"]).join()).toMatch(/only \d of these 200 receipts have been read from Lidl\. The rest takes about 1\d min/);
   });
 
+  test("an answer that couldn't wait for Lidl says that new receipts may be missing", async () => {
+    const { fake, store, make } = await syncing({ freshMs: 0, gapMs: 60_000 });
+    await make().list();
+    fake.visits.unshift({ ...fake.visits[0]!, id: "new", date: "2025-12-22T10:00:00Z" });
+    const go = fake.hold(/v2\/FI\/tickets/);
+    const sync = make({ waitMs: 200 });
+    await sync.list();
+    expect(sync.missing()).toEqual(["Lidl hasn't answered yet, so new receipts may be missing. Ask again in a minute."]);
+    go();
+    await until("the new one", () => store.counts(OWNER).all === 4);
+    await until("nothing to be missing", () => !sync.missing().length);
+  });
+
   test("one receipt can be asked for before all others", async () => {
     const { fake, store, make } = await syncing();
     fake.visits = longHistory(30, 1);
