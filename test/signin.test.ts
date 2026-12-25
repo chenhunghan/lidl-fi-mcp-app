@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 import { describe, expect, test } from "vitest";
 import { thisComputer, tryLock } from "../src/files.js";
@@ -166,6 +167,43 @@ describe("signing in with the person's own browser", () => {
     const next = await p.signIn.start();
     expect(next).not.toBe(url);
     expect(heading(await (await p.get(next)).text())).toBe(START);
+  });
+
+  test("signing out while the page is being made closes it too", async () => {
+    const { folder, store, lidl } = await person();
+    let ready = (_: boolean): void => undefined;
+    let asked = false;
+    const signIn = new SignIn(store, lidl, folder, {
+      helper: () => {
+        asked = true;
+        return new Promise((resolve) => (ready = resolve));
+      },
+      open: () => undefined,
+    });
+    later(() => signIn.close());
+    const starting = signIn.start().catch((err: Error) => err.message);
+    await until("the helper app to be made", () => asked);
+    openStore(folder).forgetAll();
+    ready(false);
+    expect(await starting).toBe("The person signed out while the sign-in page was opening, so it's closed. If they want to sign in, use lidl_sign_in again.");
+    expect(await signIn.ended()).toBe(false);
+    const again = signIn.start();
+    await delay(300);
+    ready(false);
+    expect(heading(await (await fetch(await again, { headers: { "Accept-Language": "en" } })).text())).toBe(START);
+  });
+
+  test("another assistant can show the page while it's being made", async () => {
+    const one = await person();
+    let ready = (_: boolean): void => undefined;
+    const slow = new SignIn(one.store, one.lidl, one.folder, { helper: () => new Promise((resolve) => (ready = resolve)), open: () => undefined });
+    later(() => slow.close());
+    const starting = slow.start();
+    const page = one.get(await one.signIn.start());
+    await delay(300);
+    ready(false);
+    expect(heading(await (await page).text())).toBe(START);
+    await starting;
   });
 
   test("after signing out, another assistant opens a page of its own at once", async () => {

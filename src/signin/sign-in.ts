@@ -120,14 +120,14 @@ export class SignIn implements WayIn {
     await this.watching;
     const lock = await this.lockOrPage();
     if (typeof lock === "string") return (this.shared = lock);
-    // One from a process that was stopped leads nowhere
-    this.store.setNote("page", undefined);
-    const ends = await (this.options.helper ?? startHelper)(this.folder, RETURN_SCHEME);
     const secret = randomBytes(16).toString("base64url");
     const url = this.links(web.origin, secret).start;
-    this.pending = { secret, url, attempt: new Attempt(), ends, lock, outcome: "waiting", finishing: undefined, finished: undefined, shown: false };
+    // Before the helper app is made, which takes a moment: signing out ends it from now on
     this.store.setNote("page", url);
+    const ends = await (this.options.helper ?? startHelper)(this.folder, RETURN_SCHEME);
+    this.pending = { secret, url, attempt: new Attempt(), ends, lock, outcome: "waiting", finishing: undefined, finished: undefined, shown: false };
     this.watching = this.watch(this.pending, web.origin);
+    if (this.pending.outcome === "old") throw new Tell("The person signed out while the sign-in page was opening, so it's closed. If they want to sign in, use lidl_sign_in again.");
     return url;
   }
 
@@ -188,6 +188,8 @@ export class SignIn implements WayIn {
 
   private async page(ask: Ask): Promise<Response> {
     const language = languageOf(ask.language);
+    // Another assistant may show it a moment before it's ready
+    await this.starting?.catch(() => undefined);
     const pending = this.pending;
     const [secret, given] = [Buffer.from(pending?.secret ?? ""), Buffer.from(ask.url.searchParams.get("t") ?? "")];
     if (!pending || secret.length !== given.length || !timingSafeEqual(secret, given) || (!this.goesOn(pending) && pending.outcome === "old")) return oldPage(language);
