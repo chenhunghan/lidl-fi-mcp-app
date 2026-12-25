@@ -223,7 +223,7 @@ export function createServer({ store, lidl, sync, signIn }: Parts): McpServer {
         const after = await now().catch(() => undefined);
         if (after === active) return `Done: #${coupon} ${known.title} is ${wanted} now. Checked in Lidl's list.`;
         if (after !== undefined && !unknown) throw new Tell(`Lidl accepted it, but its list still shows #${coupon} ${known.title} as ${active ? "not active" : "active"}. It may take a moment. Look again with lidl_coupons before trying again.`);
-        throw new Tell(`Nobody knows whether #${coupon} ${known.title} was changed: Lidl ${unknown ? "didn't answer" : "accepted it, but its list couldn't be read"}. Don't try again before lidl_coupons or the Lidl Plus app shows how it is.`);
+        throw new Tell(`Nobody knows whether #${coupon} ${known.title} was changed: Lidl ${unknown ? "didn't answer, or not clearly" : "accepted it, but its list couldn't be read"}. Don't try again before lidl_coupons or the Lidl Plus app shows how it is.`);
       }),
   );
 

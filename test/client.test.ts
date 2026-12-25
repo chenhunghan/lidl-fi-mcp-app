@@ -327,9 +327,12 @@ describe("changing a coupon", () => {
     fake.after = (h) => (/activation/.test(h.path) ? "hang up" : undefined);
     await expect(lidl.setCoupon("c-coffee", true)).rejects.toThrow(Unknown);
     fake.after = () => undefined;
-    fake.instead = (h) => (/activation/.test(h.path) ? { status: 502 } : undefined);
-    await expect(lidl.setCoupon("c-coffee", true)).rejects.toThrow(Unknown);
-    expect(fake.asked(/activation/)).toHaveLength(2);
+    for (const status of [502, 302, 408]) {
+      fake.instead = (h) => (/activation/.test(h.path) ? { status, headers: { Location: "https://coupons.lidlplus.com/" } } : undefined);
+      await expect(lidl.setCoupon("c-coffee", true)).rejects.toThrow(Unknown);
+    }
+    expect(fake.asked(/activation/)).toHaveLength(4);
+    expect(fake.asked()).toHaveLength(4);
   });
 
   test("that Lidl refuses is known not to have happened, also when only the sign-in fails", async () => {

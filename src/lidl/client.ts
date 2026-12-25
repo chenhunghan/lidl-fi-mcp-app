@@ -94,8 +94,9 @@ export class Lidl {
       if (err instanceof NoAnswer) throw new Unknown();
       throw err;
     }
-    if (answer.status >= 500) throw new Unknown();
-    if (answer.status >= 300) throw new Tell(`Lidl didn't change the coupon (status ${answer.status}). It may have ended, or can only be used some other way. The person can look at it in the Lidl Plus app.`);
+    // A redirect isn't followed, and none of these says that it wasn't done
+    if ((answer.status >= 300 && answer.status < 400) || answer.status === 408 || answer.status >= 500) throw new Unknown();
+    if (answer.status >= 400) throw new Tell(`Lidl didn't change the coupon (status ${answer.status}). It may have ended, or can only be used some other way. The person can look at it in the Lidl Plus app.`);
   }
 
   /** Ends a sign-in that the person did on Lidl's page. `wanted`: whether it still is, once Lidl has answered. */

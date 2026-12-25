@@ -298,8 +298,20 @@ describe("coupons and offers", () => {
       fake.instead = () => ({ status: 500 });
       return "hang up";
     };
-    expect(await call("lidl_set_coupon", { coupon: 1, active: false })).toMatch(/^ERROR Nobody knows whether #1 Kahvit was changed: Lidl didn't answer\. Don't try again before/);
+    expect(await call("lidl_set_coupon", { coupon: 1, active: false })).toMatch(/^ERROR Nobody knows whether #1 Kahvit was changed: Lidl didn't answer, or not clearly\. Don't try again before/);
     expect(fake.asked(/activation/)).toHaveLength(2);
+  });
+
+  test.each([302, 408])("a change that Lidl makes and answers with a %i is looked up, not said to have failed", async (status) => {
+    const { fake, call } = await assistant();
+    await call("lidl_coupons");
+    fake.instead = (h) => {
+      if (!/activation/.test(h.path)) return undefined;
+      fake.coupons[0]!.isActivated = true;
+      return { status };
+    };
+    expect(await call("lidl_set_coupon", { coupon: 1, active: true })).toBe("Done: #1 Kahvit is active now. Checked in Lidl's list.");
+    expect(fake.asked(/activation/)).toHaveLength(1);
   });
 
   test("a change that Lidl accepts but doesn't show is said", async () => {
