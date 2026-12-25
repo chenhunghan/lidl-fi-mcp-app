@@ -3,7 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, expect, test, vi } from "vitest";
 import type { Database } from "../../src/database.js";
 import type { Lidl } from "../../src/lidl/client.js";
-import { type Env, mine } from "../../src/worker/env.js";
+import { type Env, keysOf, mine } from "../../src/worker/env.js";
 import { Keys, same } from "../../src/worker/keys.js";
 import { LIMITS, Vault } from "../../src/worker/vault.js";
 import { network, ours } from "../../src/worker/view.js";
@@ -149,4 +149,14 @@ test("the object is asked for only inside the EU", () => {
   expect(() => mine(refuses("Something else"))).toThrow("Something else");
   // The simulator on a developer's computer
   expect(mine(refuses("Jurisdiction restrictions are not implemented in workerd."))).toBe("anywhere: owner");
+});
+
+test("a request that ends while the key is loading doesn't stop the ones after it", async () => {
+  const answers = [new Promise<string>(() => undefined), Promise.reject(new Error("Not now")), Promise.resolve("k".repeat(64))];
+  const env = { LIDL: { jurisdiction: () => ({ idFromName: (name: string) => name, get: () => ({ madeKey: () => answers.shift() }) }) } } as unknown as Env;
+  void keysOf(env);
+  await expect(keysOf(env)).rejects.toThrow("Not now");
+  const keys = await keysOf(env);
+  // Loaded once: another question would get no answer
+  expect(await keysOf(env)).toBe(keys);
 });

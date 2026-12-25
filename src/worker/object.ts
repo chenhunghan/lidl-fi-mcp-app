@@ -156,7 +156,7 @@ export class LidlPlus extends DurableObject<Env> {
   }
   async startSignIn(): Promise<"ready" | "paused"> {
     const { lidl, wayIn } = await this.open();
-    if (lidl.paused()) return "paused";
+    if (lidl.signInPaused()) return "paused";
     wayIn.start();
     return "ready";
   }

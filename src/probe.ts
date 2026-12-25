@@ -104,9 +104,13 @@ export async function probe(store: Store, place: Place, print: (line: string) =>
     "coupons",
     () => lidl.coupons(home),
     readCoupons,
-    (list) => `${list.length} understood, ${list.filter((c) => c.active).length} active, ${list.filter((c) => c.ends).length} with an end; Finnish letters in them: ${list.some((c) => /[äöÄÖ]/.test(`${c.title} ${c.discount}`)) ? "yes" : "no"}`,
+    ({ coupons: list, odd }) => {
+      if (odd) fine = false;
+      return `${list.length} understood, ${odd} not, ${list.filter((c) => c.active).length} active, ${list.filter((c) => c.ends).length} with an end; Finnish letters in them: ${list.some((c) => /[äöÄÖ]/.test(`${c.title} ${c.discount}`)) ? "yes" : "no"}`;
+    },
   );
-  if (coupons?.[0]) await step("one coupon's conditions", () => lidl.coupon(coupons[0]?.id ?? ""), readConditions, (text) => (text ? "some text" : "no text found"));
+  const first = coupons?.coupons[0];
+  if (first) await step("one coupon's conditions", () => lidl.coupon(first.id), readConditions, (text) => (text ? "some text" : "no text found"));
   if (home) await step("offers", () => lidl.offers(home), readOffers, (list) => `${list.length} understood, ${list.filter((o) => o.price).length} with a price`);
 
   if (lidl.paused()) {

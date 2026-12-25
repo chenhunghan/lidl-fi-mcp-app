@@ -109,12 +109,12 @@ export class Sync {
   }
 
   /** The coupons there are now, remembered from today on. */
-  async coupons(): Promise<Coupon[]> {
+  async coupons(): Promise<{ coupons: Coupon[]; odd: number }> {
     const owner = this.owner();
-    const coupons = readCoupons(await this.lidl.coupons(await this.homeStore()));
-    this.store.sawCoupons(owner, coupons, today());
+    const found = readCoupons(await this.lidl.coupons(await this.homeStore()));
+    this.store.sawCoupons(owner, found.coupons, today());
     this.store.setNoteOf(owner, "coupons", today());
-    return coupons;
+    return found;
   }
 
   /** The store chosen in the app, asked for once a day. Undefined while none is chosen. */
@@ -216,6 +216,7 @@ export class Sync {
       if (!Array.isArray(rows)) throw new Unexpected("a list of receipts without receipts");
       const found = rows.flatMap((row) => summaryOf(row) ?? []);
       if (rows.length && !found.length) throw new Unexpected("receipts without an id, date or total");
+      if (page === 1 && !rows.length && Number(answer?.totalCount) > 0) throw new Unexpected("an empty list of receipts that says it has some");
       if (!this.canAsk(owner)) return;
       this.store.addReceipts(owner, found, rows.filter((row) => !summaryOf(row)).map(rowId));
       const first = found[0]?.id ?? "";

@@ -94,24 +94,28 @@ export class Lidl {
       if (err instanceof NoAnswer) throw new Unknown();
       throw err;
     }
-    if (answer.status >= 500) throw new Unknown();
-    if (answer.status >= 300) throw new Tell(`Lidl didn't change the coupon (status ${answer.status}). It may have ended, or can only be used some other way. The person can look at it in the Lidl Plus app.`);
+    // A redirect isn't followed, and none of these says that it wasn't done
+    if ((answer.status >= 300 && answer.status < 400) || answer.status === 408 || answer.status >= 500) throw new Unknown();
+    if (answer.status >= 400) throw new Tell(`Lidl didn't change the coupon (status ${answer.status}). It may have ended, or can only be used some other way. The person can look at it in the Lidl Plus app.`);
   }
 
   /** Ends a sign-in that the person did on Lidl's page. `wanted`: whether it still is, once Lidl has answered. */
   finishSignIn(attempt: Attempt, code: string, wanted = () => true): Promise<void> {
     return this.alone(async () => {
-      await this.turn();
+      await this.turn({ signingIn: true });
       const tokens = await attempt.finish(code, this.place.send);
       if (!this.store.signIn({ owner: ownerOf(tokens.access), ...tokens }, wanted)) throw new Tell("The sign-in was given up in the meantime.");
     });
   }
 
+  /** Why nobody can sign in now, if so. A sign-in that Lidl didn't renew stops only what would use it: a new one may end the pause. */
+  signInPaused = (): string | undefined => (this.store.note("refusedWith") === 401 ? undefined : this.paused());
+
   /** Why nothing is asked of Lidl now, if so. */
   paused(): string | undefined {
     const until = Number(this.store.note("paused") ?? 0);
     if (until <= Date.now()) return undefined;
-    return `Lidl refused this program's requests, so it leaves Lidl alone until ${inFinland(until)} (Finnish time). Asking again before that doesn't help.`;
+    return `Lidl refused this program's requests, so it leaves Lidl alone until ${inFinland(until)} (Finnish time). Asking again before that doesn't help.${this.store.note("refusedWith") === 401 ? " Signing in again may help, now." : ""}`;
   }
 
   // How it asks
@@ -144,7 +148,9 @@ export class Lidl {
         if (!(err instanceof Refused)) throw err;
         const before = Number(this.store.note("refusals") ?? 0);
         this.store.setNote("refusals", before + 1);
-        this.store.setNote("paused", Date.now() + pauseMs(err.status, err.retryAfter, before));
+        this.store.setNote("refusedWith", err.status);
+        // A sign-in may go during a pause, and its no mustn't make that shorter
+        this.store.setNote("paused", Math.max(Number(this.store.note("paused") ?? 0), Date.now() + pauseMs(err.status, err.retryAfter, before)));
         throw new Tell(this.paused());
       }
     });
@@ -155,7 +161,7 @@ export class Lidl {
       // Before anything that could refuse: what's here needs no asking
       if (already?.()) throw new Already();
       const access = await this.access();
-      await this.turn(already);
+      await this.turn({ already });
       const answer = await this.place.send(method, url, { ...headers, Accept: "application/json", "User-Agent": USER_AGENT, Authorization: `Bearer ${access}` }, method === "POST" ? "" : undefined);
       this.options.heard?.(what, answer);
       // Refused before it was looked at, so also a change can be sent again
@@ -172,8 +178,8 @@ export class Lidl {
   }
 
   /** Waits until the next request may go, and counts it. */
-  private async turn(already?: () => boolean): Promise<void> {
-    const paused = this.paused();
+  private async turn({ already, signingIn }: { already?: (() => boolean) | undefined; signingIn?: boolean } = {}): Promise<void> {
+    const paused = signingIn ? this.signInPaused() : this.paused();
     if (paused) throw new Tell(paused);
     const { count, oldest } = this.store.lastHour(Date.now());
     if (count >= MOST_PER_HOUR) throw new Tell(`This program has asked Lidl ${count} things in the last hour, which is its own limit. It goes on after ${inFinland(oldest + 60 * MINUTE)}.`);

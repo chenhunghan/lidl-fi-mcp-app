@@ -24,16 +24,22 @@ const plainText = (html: string): string =>
 /** Lidl's names for the parts of its list; only what a person needs to know about where a coupon works. */
 const WHERE: Record<string, string> = { OnlineShop: "online shop", OtherStores: "other stores" };
 
-export function readCoupons(answer: unknown): Coupon[] {
+/** `odd`: how many coupons, or whole sections of them, weren't understood */
+export function readCoupons(answer: unknown): { coupons: Coupon[]; odd: number } {
   const sections = isObject(answer) ? answer["sections"] : undefined;
   if (!Array.isArray(sections)) throw new Unexpected("a list of coupons without sections");
   const coupons = new Map<string, Coupon>();
   let odd = 0;
   for (const section of sections) {
-    const list = isObject(section) && Array.isArray(section["promotions"]) ? section["promotions"] : [];
+    const list = isObject(section) ? (section["promotions"] === null ? [] : section["promotions"]) : undefined;
+    if (!Array.isArray(list)) {
+      odd++;
+      continue;
+    }
     for (const p of list) {
       const [id, title] = [text(isObject(p) ? p["id"] : undefined), text(isObject(p) ? p["title"] : undefined)];
-      if (!isObject(p) || !id || !title) {
+      const active = isObject(p) ? (p["isActivated"] ?? undefined) : undefined;
+      if (!isObject(p) || !id || !title || (active !== undefined && typeof active !== "boolean")) {
         odd++;
         continue;
       }
@@ -45,14 +51,15 @@ export function readCoupons(answer: unknown): Coupon[] {
         starts: localTime(part(p, "validity")["start"]),
         ends: localTime(part(p, "validity")["end"]),
         where: WHERE[String(isObject(section) ? section["name"] : "")],
-        active: p["isActivated"] === true,
+        active: active === true,
+        ...(active === undefined && { unsaid: true as const }),
         ...(p["isRedeemed"] === true && { redeemed: true }),
         codes: [...new Set([id, ...(promotion ? [promotion] : [])].map(promotionCode))],
       });
     }
   }
-  if (odd && !coupons.size) throw new Unexpected("coupons without an id or a title");
-  return [...coupons.values()];
+  if (odd && !coupons.size) throw new Unexpected("coupons in a form that isn't known");
+  return { coupons: [...coupons.values()], odd };
 }
 
 /** Whether a coupon's own answer says that it has been used. */

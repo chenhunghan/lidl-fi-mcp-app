@@ -1,7 +1,7 @@
 import { fork } from "node:child_process";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { thisComputer } from "../src/files.js";
 import { Attempt, ownerOf } from "../src/lidl/auth.js";
 import { Already, Lidl, pauseMs, SignedOut, Unknown } from "../src/lidl/client.js";
@@ -46,6 +46,15 @@ describe("signing in", () => {
     store.signOut();
     await expect(lidl.finishSignIn(a, code)).rejects.toThrow("Start again");
     expect(store.account()?.refresh).toBeNull();
+  });
+
+  test("a 401 for the code is a sign-in that didn't work, and the person can start again at once", async () => {
+    const { fake, store, lidl, attempt: a } = await attempt();
+    fake.instead = () => ({ status: 401, body: "<html></html>" });
+    await expect(lidl.finishSignIn(a, a.codeFrom(fake.signInAt(a.url))!)).rejects.toThrow("Lidl didn't accept the sign-in");
+    expect(lidl.paused()).toBeUndefined();
+    expect(store.account()).toBeUndefined();
+    expect(fake.heard).toHaveLength(1);
   });
 
   test("a token that can't be read never counts as the person before", () => {
@@ -160,6 +169,91 @@ describe("renewing the sign-in", () => {
 });
 
 describe("leaving Lidl alone", () => {
+  test.each([
+    [401, "<html>Huoltokatko</html>"],
+    [401, '{"error":"invalid_client"}'],
+    [401, "null"],
+  ])("after a %i without a clear end of the sign-in (%s), which is kept, and tried less and less often however often somebody asks", async (status, body) => {
+    const { fake, store, lidl } = await signedIn();
+    const start = Date.now();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    later(() => void vi.useRealTimers());
+    const tries: number[] = [];
+    fake.instead = (h) => (h.host === "accounts.lidl.com" ? (tries.push(Math.round((Date.now() - start) / 3_600_000)), { status, body }) : undefined);
+    for (let minute = 0; minute < 3 * 1440; minute += 30) {
+      vi.setSystemTime(start + minute * 60_000);
+      await expect(lidl.tickets(1)).rejects.toThrow(/leaves Lidl alone until .* Signing in again may help, now\.$/);
+    }
+    expect(tries).toEqual([0, 2, 6, 14, 30, 54]);
+    expect(store.account()?.refresh).toBe("first-refresh");
+    fake.instead = () => undefined;
+    vi.setSystemTime(start + 80 * 3_600_000);
+    expect(await lidl.tickets(1)).toMatchObject({ totalCount: 3 });
+    expect(store.note("refusals")).toBeUndefined();
+  });
+
+  test("after a 401 the person can sign in again at once, which ends the pause, but not after a 403 or 429", async () => {
+    const { fake, folder, store, lidl } = await signedIn();
+    const signIn = async (instead: typeof fake.instead) => {
+      fake.instead = instead;
+      const attempt = new Attempt();
+      await lidl.finishSignIn(attempt, attempt.codeFrom(fake.signInAt(attempt.url))!);
+    };
+    const pause = () => ["paused", "refusals", "refusedWith"].map((n) => store.note(n));
+    const refuse = (status: number) => () => ({ status });
+    fake.instead = refuse(401);
+    await expect(lidl.tickets(1)).rejects.toThrow("Signing in again may help, now.");
+    const before = pause();
+    expect(before.slice(1)).toEqual([1, 401]);
+    // One that Lidl doesn't take either changes nothing, and nor does deleting everything
+    await expect(signIn(refuse(401))).rejects.toThrow("Lidl didn't accept the sign-in");
+    expect(pause()).toEqual(before);
+    fake.instead = () => undefined;
+    await expect(lidl.tickets(1)).rejects.toThrow("leaves Lidl alone until");
+    expect(fake.renewals).toEqual([]);
+    expect(fake.heard).toHaveLength(2);
+    store.forgetAll();
+    expect(pause()).toEqual(before);
+    expect(lidl.signInPaused()).toBeUndefined();
+    // It works: nothing is left of the pause
+    await signIn(() => undefined);
+    expect(pause()).toEqual([undefined, undefined, undefined]);
+    expect(await lidl.tickets(1)).toMatchObject({ totalCount: 3 });
+
+    for (const status of [429, 403]) {
+      store.signIn({ owner: OWNER, refresh: "old", access: null, expires: 0 });
+      fake.instead = refuse(401);
+      await expect(lidl.tickets(1)).rejects.toThrow("Lidl refused");
+      const until = Number(store.note("paused"));
+      // Another no stops the sign-in too, and never makes the pause shorter
+      await expect(signIn(refuse(status))).rejects.toThrow("leaves Lidl alone until");
+      expect(Number(store.note("paused"))).toBeGreaterThanOrEqual(until);
+      const asked = fake.heard.length;
+      await expect(signIn(() => undefined)).rejects.toThrow("leaves Lidl alone until");
+      expect(fake.heard).toHaveLength(asked);
+      for (const name of ["paused", "refusals", "refusedWith"]) store.setNote(name, undefined);
+    }
+
+    // The program's own limit holds for a sign-in too, also during that pause
+    store.signIn({ owner: OWNER, refresh: "old", access: null, expires: 0 });
+    fake.instead = refuse(401);
+    await expect(lidl.tickets(1)).rejects.toThrow("Lidl refused");
+    const db = new DatabaseSync(join(folder, "data.sqlite"));
+    db.exec(`WITH RECURSIVE n(i) AS (VALUES (1) UNION ALL SELECT i + 1 FROM n WHERE i < 600) INSERT INTO requests SELECT ${Date.now() - 1000} FROM n`);
+    db.close();
+    await expect(signIn(() => undefined)).rejects.toThrow("its own limit");
+  });
+
+  test.each([400, 401, 403])("but a sign-in that Lidl says has ended is forgotten, also with a %i", async (status) => {
+    const { fake, store, lidl } = await signedIn();
+    fake.instead = () => ({ status, body: '{"error":"invalid_grant"}' });
+    await expect(lidl.tickets(1)).rejects.toThrow("Lidl has ended the sign-in");
+    expect(store.account()?.refresh).toBeNull();
+    expect(lidl.paused()).toBeUndefined();
+    await expect(lidl.tickets(1)).rejects.toThrow("Nobody is signed in");
+    expect(fake.heard).toHaveLength(1);
+  });
+
   test("after a no, in every process, also for signing in", async () => {
     const { fake, folder, store, lidl } = await signedIn();
     await lidl.tickets(1);
@@ -285,9 +379,12 @@ describe("changing a coupon", () => {
     fake.after = (h) => (/activation/.test(h.path) ? "hang up" : undefined);
     await expect(lidl.setCoupon("c-coffee", true)).rejects.toThrow(Unknown);
     fake.after = () => undefined;
-    fake.instead = (h) => (/activation/.test(h.path) ? { status: 502 } : undefined);
-    await expect(lidl.setCoupon("c-coffee", true)).rejects.toThrow(Unknown);
-    expect(fake.asked(/activation/)).toHaveLength(2);
+    for (const status of [502, 302, 408]) {
+      fake.instead = (h) => (/activation/.test(h.path) ? { status, headers: { Location: "https://coupons.lidlplus.com/" } } : undefined);
+      await expect(lidl.setCoupon("c-coffee", true)).rejects.toThrow(Unknown);
+    }
+    expect(fake.asked(/activation/)).toHaveLength(4);
+    expect(fake.asked()).toHaveLength(4);
   });
 
   test("that Lidl refuses is known not to have happened, also when only the sign-in fails", async () => {

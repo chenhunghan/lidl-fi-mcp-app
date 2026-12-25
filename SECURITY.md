@@ -12,7 +12,7 @@ Problems at Lidl, Cloudflare, GitHub or an assistant belong with them.
 
 You sign in on Lidl's own page in your own browser. The program sees only the address that Lidl's page leads to at the end. It holds a code that works once, for about a minute, and only together with a secret that never leaves the program (PKCE). An address that doesn't answer the very sign-in that you started (`state`) is ignored.
 
-It doesn't pass for a browser, solve or avoid captchas, or get around a block. When Lidl answers 403 or 429, all of it leaves Lidl alone: 2 hours after a 403, 15 minutes after a 429, twice as long each time in a row, at most a day, and as long as Lidl asks. Signing in again or deleting the data doesn't shorten that.
+It doesn't pass for a browser, solve or avoid captchas, or get around a block. When Lidl answers 403 or 429, or 401 to the renewal of a sign-in without saying that it has ended, all of it leaves Lidl alone: 2 hours after a 401 or 403, 15 minutes after a 429, twice as long each time in a row, at most a day, and as long as Lidl asks. Deleting the data doesn't shorten that. Only after a 401 can you sign in again meanwhile, and that ends the pause.
 
 ## What's kept
 

@@ -37,6 +37,8 @@ export interface Coupon {
   /** Whether it says it can be used only in certain stores, online and so on */
   where?: string | undefined;
   active: boolean;
+  /** Lidl's list has no word about whether it's active */
+  unsaid?: true;
   /** Lidl says that it has been used */
   redeemed?: boolean | undefined;
   /** Codes of the ids that a receipt's discount may name (receipt/source.ts) */
@@ -107,7 +109,8 @@ export class Store {
     return this.whole(() => {
       if (!wanted()) return false;
       this.run("INSERT OR REPLACE INTO account VALUES (1, ?, ?, ?, ?)", account.owner, this.hidden(account.refresh), this.hidden(account.access), account.expires);
-      // A pause that Lidl asked for stays: it was for this program, not for the sign-in
+      // A pause that Lidl asked for stays: it was for this program, not for the sign-in. One because of the sign-in before ends with it
+      if (this.note("refusedWith") === 401) this.run("DELETE FROM notes WHERE key IN ('paused', 'refusals', 'refusedWith')");
       this.run("DELETE FROM notes WHERE key IN ('listed', 'listTop', 'listPage', 'checked', 'home', 'coupons', 'odd')");
       return true;
     });
@@ -138,7 +141,7 @@ export class Store {
   forgetAll(): void {
     this.whole(() => {
       for (const table of ["account", "receipts", "odd", "coupons", "stores"]) this.run(`DELETE FROM ${table}`);
-      this.run("DELETE FROM notes WHERE key NOT IN ('paused', 'refusals', 'asked')");
+      this.run("DELETE FROM notes WHERE key NOT IN ('paused', 'refusals', 'refusedWith', 'asked')");
     });
     this.db.scrub();
   }
