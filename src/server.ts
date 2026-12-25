@@ -6,7 +6,7 @@ import { type Lidl, nobody, SignedOut, Unknown } from "./lidl/client.js";
 import { isRedeemed, readConditions } from "./lidl/coupons.js";
 import { storeKey } from "./receipt/source.js";
 import { couponHistory, couponLine, couponList, offerList, oneReceipt, priceHistory, products, receiptList, spending, unclear, type Visit, visitsOf } from "./reports.js";
-import type { SeenCoupon, Store } from "./store.js";
+import type { Coupon, SeenCoupon, Store } from "./store.js";
 import type { Sync } from "./sync.js";
 import { Tell } from "./tell.js";
 import { firstOfMonth, today } from "./units.js";
@@ -186,7 +186,10 @@ export function createServer({ store, lidl, sync, signIn }: Parts): McpServer {
     },
     ({ coupon, search, limit }) =>
       answer(async () => {
-        if (coupon === undefined) return couponList(await sync.coupons(), store.coupons(sync.owner()), { search, limit });
+        if (coupon === undefined) {
+          const { coupons, odd } = await sync.coupons();
+          return withNotes(couponList(coupons, store.coupons(sync.owner()), { search, limit }), odd ? [`At least ${odd} more in Lidl's list weren't understood and are left out.`] : []);
+        }
         const known = couponBy(coupon);
         const details = await lidl.coupon(known.id);
         const conditions = readConditions(details);
@@ -208,9 +211,11 @@ export function createServer({ store, lidl, sync, signIn }: Parts): McpServer {
         const known = couponBy(coupon);
         const wanted = active ? "active" : "not active";
         /** What Lidl's own list says; undefined when it doesn't have the coupon */
-        const now = async () => (await sync.coupons()).find((c) => c.id === known.id)?.active;
-        const before = await now();
-        if (before === undefined) throw new Tell(`Coupon #${coupon} (${known.title}) isn't in Lidl's list any more. Nothing was changed.`);
+        const activeIn = (list: Coupon[]) => list.find((c) => c.id === known.id)?.active;
+        const now = async () => activeIn((await sync.coupons()).coupons);
+        const { coupons, odd } = await sync.coupons();
+        const before = activeIn(coupons);
+        if (before === undefined) throw new Tell(`Coupon #${coupon} (${known.title}) ${odd ? "wasn't found in Lidl's list, but a part of that wasn't understood" : "isn't in Lidl's list any more"}. Nothing was changed.`);
         if (before === active) return `Nothing to change: #${coupon} ${known.title} is already ${wanted}.`;
         let unknown = false;
         try {

@@ -321,6 +321,26 @@ describe("coupons and offers", () => {
     expect(await call("lidl_set_coupon", { coupon: 1, active: true })).toMatch(/^ERROR Lidl accepted it, but its list still shows #1 Kahvit as not active/);
   });
 
+  test("coupons in a form that isn't known are said, not taken for none", async () => {
+    const { fake, call } = await assistant();
+    const good = { id: "c-coffee", title: "Kahvit" };
+    const say = (...sections: unknown[]) => (fake.instead = (h) => (/promotionslist/.test(h.path) ? { body: JSON.stringify({ sections }) } : undefined));
+    for (const section of [{ promotions: null }, { name: "AllStores", coupons: [good] }, "x"]) {
+      say(section);
+      expect(await call("lidl_coupons")).toMatch(/^ERROR .*doesn't understand/);
+      say({ promotions: [good] }, section, { promotions: [{ id: "c-new" }] });
+      for (const args of [{}, { search: "juusto" }]) expect(await call("lidl_coupons", args)).toMatch(/\nAt least 2 more in Lidl's list weren't understood and are left out\.$/);
+      say({ promotions: [{ id: "c-other", title: "Juustot" }] }, section);
+      expect(await call("lidl_set_coupon", { coupon: 1, active: true })).toBe("ERROR Coupon #1 (Kahvit) wasn't found in Lidl's list, but a part of that wasn't understood. Nothing was changed.");
+    }
+    say({ promotions: Array.from({ length: 60 }, (_, i) => ({ id: `c${i}`, title: "Tarjous ".repeat(14) + i })) }, { promotions: null });
+    expect(await call("lidl_coupons", { limit: 60 })).toMatch(/cut off here.*\nAt least 1 more in Lidl's list/s);
+    for (const sections of [[], [{ promotions: [] }]]) {
+      say(...sections);
+      expect(await call("lidl_coupons")).toBe("No coupons right now.");
+    }
+  });
+
   test("a coupon that has gone isn't changed", async () => {
     const { fake, call } = await assistant();
     await call("lidl_coupons");

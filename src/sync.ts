@@ -109,12 +109,12 @@ export class Sync {
   }
 
   /** The coupons there are now, remembered from today on. */
-  async coupons(): Promise<Coupon[]> {
+  async coupons(): Promise<{ coupons: Coupon[]; odd: number }> {
     const owner = this.owner();
-    const coupons = readCoupons(await this.lidl.coupons(await this.homeStore()));
-    this.store.sawCoupons(owner, coupons, today());
+    const found = readCoupons(await this.lidl.coupons(await this.homeStore()));
+    this.store.sawCoupons(owner, found.coupons, today());
     this.store.setNoteOf(owner, "coupons", today());
-    return coupons;
+    return found;
   }
 
   /** The store chosen in the app, asked for once a day. Undefined while none is chosen. */
