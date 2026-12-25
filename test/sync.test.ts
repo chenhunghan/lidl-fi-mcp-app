@@ -462,7 +462,7 @@ describe("when something is wrong", () => {
 
   test("a list it doesn't understand is said, not taken for an empty one", async () => {
     const { fake, make } = await syncing();
-    for (const body of [{}, { tickets: "none" }, { tickets: [{ number: 5 }] }, []]) {
+    for (const body of [{}, { tickets: "none" }, { tickets: [{ number: 5 }] }, [], { tickets: [], totalCount: 40, size: 25 }]) {
       fake.instead = (h) => (h.path === "/api/v2/FI/tickets" ? { body: JSON.stringify(body) } : undefined);
       const sync = make();
       await sync.list();

@@ -216,6 +216,7 @@ export class Sync {
       if (!Array.isArray(rows)) throw new Unexpected("a list of receipts without receipts");
       const found = rows.flatMap((row) => summaryOf(row) ?? []);
       if (rows.length && !found.length) throw new Unexpected("receipts without an id, date or total");
+      if (page === 1 && !rows.length && Number(answer?.totalCount) > 0) throw new Unexpected("an empty list of receipts that says it has some");
       if (!this.canAsk(owner)) return;
       this.store.addReceipts(owner, found, rows.filter((row) => !summaryOf(row)).map(rowId));
       const first = found[0]?.id ?? "";
