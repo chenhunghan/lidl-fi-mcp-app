@@ -1,5 +1,5 @@
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { thisComputer } from "../src/files.js";
 import { Lidl } from "../src/lidl/client.js";
 import { createServer } from "../src/server.js";
@@ -134,6 +134,16 @@ describe("questions over time", () => {
     const { fake, call } = await assistant();
     fake.visits = [{ ...fake.visits[0]!, id: "now", date: `${today()}T08:00:00Z` }, { ...fake.visits[0]!, id: "old", date: "2020-01-01T10:00:00Z" }];
     expect(await call("lidl_spending")).toMatch(new RegExp(`^8\\.39 € on 1 receipt since \\d{4}-\\d{2}-01[^]*${today().slice(0, 7)} \\(so far\\): 8\\.39 €`));
+  });
+
+  test("the last 12 months are twelve also on the last day of a month", async () => {
+    const { fake, call } = await assistant();
+    fake.visits = Array.from({ length: 14 }, (_, i) => ({ ...fake.visits[0]!, id: `m${i}`, date: new Date(Date.UTC(2026, 4 - i, 10)).toISOString() }));
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-05-31T12:00:00Z") });
+    later(() => vi.useRealTimers());
+    const text = await call("lidl_spending");
+    expect(text).toMatch(/^100\.68 € on 12 receipts since 2025-06-01,/);
+    expect(text.match(/^\d{4}-\d{2}/gm)).toHaveLength(12);
   });
 
   test("what was bought in some days, and most often", async () => {

@@ -9,7 +9,7 @@ import { couponHistory, couponLine, couponList, offerList, oneReceipt, priceHist
 import type { SeenCoupon, Store } from "./store.js";
 import type { Sync } from "./sync.js";
 import { Tell } from "./tell.js";
-import { addDays, today } from "./units.js";
+import { firstOfMonth, today } from "./units.js";
 
 const INSTRUCTIONS = `Reads the person's own Lidl Plus account in Finland: receipts, coupons and offers. Unofficial, not from Lidl.
 Give dates as YYYY-MM-DD, Finnish time. Answers say when something is missing or incomplete: pass that on, and don't fill gaps with guesses.
@@ -116,7 +116,7 @@ export function createServer({ store, lidl, sync, signIn }: Parts): McpServer {
     },
     ({ from, to }) =>
       answer(async () => {
-        const first = from ?? (to ? undefined : `${addDays(today(), -334).slice(0, 7)}-01`);
+        const first = from ?? (to ? undefined : firstOfMonth(today(), 11));
         await sync.list();
         return withNotes(spending(visits(first, to), periodOf(first, to)), sync.missing());
       }),
