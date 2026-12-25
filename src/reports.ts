@@ -112,12 +112,14 @@ function merged(items: Item[]): Item[] {
 }
 
 function refunds(v: Visit): string[] {
-  return (v.source?.refunds ?? []).flatMap((refund) => {
+  const all = v.source?.refunds ?? [];
+  const shown = all.slice(0, 5).map((refund) => {
     const items = read({ kind: "lines", lines: refund.lines }, 0)?.items ?? [];
     const names = [...new Set(items.map((i) => i.name))];
     const sum = items.reduce((all, i) => all + Math.abs(i.sum - saved(i.discounts)), 0);
-    return [`Returned later${refund.at ? `, ${day(refund.at)}` : ""}: ${names.slice(0, 10).join(", ") || "something that wasn't understood"}${sum ? ` (${euros(sum)})` : ""}. Not taken off the total above.`];
+    return `Returned later${refund.at ? `, ${day(refund.at)}` : ""}: ${names.slice(0, 10).join(", ") || "something that wasn't understood"}${sum ? ` (${euros(sum)})` : ""}. Not taken off the total above.`;
   });
+  return [...shown, left(all.length, shown.length, "returns", "They're in the Lidl Plus app.")].filter((l) => l !== undefined);
 }
 
 /** Question: how much is spent each month, and where? */

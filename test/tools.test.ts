@@ -457,6 +457,19 @@ describe("what an assistant sees", () => {
     }
   });
 
+  test("many later returns don't take the place of the total", async () => {
+    const { fake, folder, store, call } = await assistant();
+    fake.visits = longHistory(1, 100);
+    fill(folder, fake.visits);
+    const { n, at, source } = store.receipts(OWNER)[0]!;
+    const refund = { at: "2025-12-21 10:00", lines: source!.lines! };
+    store.fetched(OWNER, n, { ...source!, refunds: Array.from({ length: 40 }, () => refund) }, at, undefined);
+    store.signOut();
+    const text = await call("lidl_receipt", { limit: 100 });
+    expect(text.length).toBeLessThanOrEqual(6000);
+    expect(text).toMatch(/\nTotal [\d.]+ €\n(Returned later[^\n]+\n){5}… and 35 more returns\. [^\n]+\nSigned out: this is only what was saved before\./);
+  });
+
   test("signing in opens a page and never asks for anything in the chat", async () => {
     const { store, call, opened } = await assistant();
     store.forgetAll();

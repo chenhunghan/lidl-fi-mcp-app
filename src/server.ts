@@ -20,7 +20,7 @@ Never ask for the person's Lidl password, codes or addresses with "callback" in 
 /** Lidl's names for products, coupons and offers could be long: no answer is longer than this */
 const MOST_CHARACTERS = 6000;
 const CUT = "\n… cut off here. Ask for less at a time.";
-const short = (text: string, most: number): string => (text.length > most ? `${text.slice(0, most - CUT.length)}${CUT}` : text);
+const short = (text: string, most: number): string => (text.length > most ? `${text.slice(0, Math.max(0, most - CUT.length))}${CUT}` : text);
 
 const READS = { readOnlyHint: true, openWorldHint: true } as const;
 const day = (what: string) => z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((d) => !Number.isNaN(Date.parse(d)), "No such day").optional().describe(what);
