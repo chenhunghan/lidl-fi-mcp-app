@@ -445,6 +445,18 @@ describe("what an assistant sees", () => {
     expect(text.length).toBeLessThanOrEqual(6000);
   });
 
+  test("a long receipt that's cut still says its total, and that its lines don't add up", async () => {
+    const { fake, call } = await assistant();
+    const [visit] = longHistory(1, 100);
+    const list = visit!.list.map((b) => ("name" in b ? { ...b, name: `${b.name} ja sen oikein hyvin pitkä nimi` } : b));
+    fake.visits = [{ ...visit!, list, total: sumOf(list) + 500 }];
+    for (const args of [{}, { receipt: 1 }]) {
+      const text = await call("lidl_receipt", { ...args, limit: 100 });
+      expect(text).toMatch(/\n… cut off here\. Ask for less at a time\.\nTotal [\d.]+ €\nWarning: the lines don't add up to the total, 5\.00 € is missing from them/);
+      expect(text.length).toBeLessThanOrEqual(6000);
+    }
+  });
+
   test("signing in opens a page and never asks for anything in the chat", async () => {
     const { store, call, opened } = await assistant();
     store.forgetAll();

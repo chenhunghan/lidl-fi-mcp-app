@@ -63,11 +63,11 @@ export function receiptList(visits: Visit[], limit: number, period: string): str
 
 const total = (visits: Visit[]): number => visits.reduce((sum, v) => sum + v.total, 0);
 
-/** Question: what was bought at one visit? */
-export function oneReceipt(v: Visit, limit: number, skip: number): string {
+/** Question: what was bought at one visit? `notes` are said also when the rest is too long. */
+export function oneReceipt(v: Visit, limit: number, skip: number): { text: string; notes: string[] } {
   const head = `Receipt #${v.n}, ${weekday(v.at)} ${v.at}, ${v.storeName}`;
   const r = v.receipt;
-  if (!r) return joined(head, `Total ${euros(v.total)}`, v.source ? "Its lines weren't understood, so only the total is known. The person can look at it in the Lidl Plus app." : "What was on it hasn't been read from Lidl yet.");
+  if (!r) return { text: head, notes: [`Total ${euros(v.total)}`, v.source ? "Its lines weren't understood, so only the total is known. The person can look at it in the Lidl Plus app." : "What was on it hasn't been read from Lidl yet."] };
 
   const products = merged(r.items.filter((i) => i.kind === "product"));
   const shown = products.slice(skip, skip + limit);
@@ -75,7 +75,7 @@ export function oneReceipt(v: Visit, limit: number, skip: number): string {
   const [paid, back] = [deposits.filter((i) => i.sum > 0), deposits.filter((i) => i.sum < 0)].map((list) => list.reduce((sum, i) => sum + i.sum, 0)) as [number, number];
   const off = offOf(r);
   const said = v.source?.saved?.all;
-  return joined(
+  const text = joined(
     head,
     ...shown.map(itemLine),
     left(products.length, skip + shown.length, "products", `Ask again with skip ${skip + shown.length}.`),
@@ -89,10 +89,8 @@ export function oneReceipt(v: Visit, limit: number, skip: number): string {
       const amount = amountFor(u, v);
       return `${u.kind === "coupon" ? "Coupon" : "Offer"} used: ${nameOf(u)}${u.more ? ` (${u.more})` : ""}${amount === undefined ? "" : `, ${euros(-amount)}`}`;
     }),
-    `Total ${euros(v.total)}`,
-    r.missing !== 0 && NOT_ADDING_UP(r.missing),
-    ...refunds(v),
   );
+  return { text, notes: [`Total ${euros(v.total)}`, ...(r.missing === 0 ? [] : [NOT_ADDING_UP(r.missing)]), ...refunds(v)] };
 }
 
 function itemLine(i: Item): string {
