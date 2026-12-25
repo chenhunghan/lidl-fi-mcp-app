@@ -323,21 +323,24 @@ describe("coupons and offers", () => {
 
   test("coupons in a form that isn't known are said, not taken for none", async () => {
     const { fake, call } = await assistant();
-    const good = { id: "c-coffee", title: "Kahvit" };
+    const good = { id: "c-coffee", title: "Kahvit", isActivated: false };
     const say = (...sections: unknown[]) => (fake.instead = (h) => (/promotionslist/.test(h.path) ? { body: JSON.stringify({ sections }) } : undefined));
-    for (const section of [{ promotions: null }, { name: "AllStores", coupons: [good] }, "x"]) {
+    for (const section of [{ promotions: "none" }, { promotions: { list: [good] } }, "x", { promotions: [{ ...good, isActivated: undefined }] }, { promotions: [{ ...good, isActivated: "yes" }] }]) {
       say(section);
       expect(await call("lidl_coupons")).toMatch(/^ERROR .*doesn't understand/);
-      say({ promotions: [good] }, section, { promotions: [{ id: "c-new" }] });
+      say({ promotions: [{ ...good, id: "c-tea" }] }, section, { promotions: [{ id: "c-new" }] });
       for (const args of [{}, { search: "juusto" }]) expect(await call("lidl_coupons", args)).toMatch(/\nAt least 2 more in Lidl's list weren't understood and are left out\.$/);
-      say({ promotions: [{ id: "c-other", title: "Juustot" }] }, section);
+      say({ promotions: [{ ...good, id: "c-other" }] }, section);
       expect(await call("lidl_set_coupon", { coupon: 1, active: true })).toBe("ERROR Coupon #1 (Kahvit) wasn't found in Lidl's list, but a part of that wasn't understood. Nothing was changed.");
     }
-    say({ promotions: Array.from({ length: 60 }, (_, i) => ({ id: `c${i}`, title: "Tarjous ".repeat(14) + i })) }, { promotions: null });
+    say({ promotions: Array.from({ length: 60 }, (_, i) => ({ id: `c${i}`, title: "Tarjous ".repeat(14) + i, isActivated: false })) }, { promotions: "none" });
     expect(await call("lidl_coupons", { limit: 60 })).toMatch(/cut off here.*\nAt least 1 more in Lidl's list/s);
-    for (const sections of [[], [{ promotions: [] }]]) {
+    for (const sections of [[], [{ promotions: [] }], [{ promotions: null }, { name: "AllStores" }]]) {
       say(...sections);
       expect(await call("lidl_coupons")).toBe("No coupons right now.");
+      // An empty section takes nothing from the others
+      say({ promotions: [good] }, ...sections);
+      expect(await call("lidl_coupons")).toMatch(/^1 coupon now, 0 active:\n#\d+ Kahvit$/);
     }
   });
 

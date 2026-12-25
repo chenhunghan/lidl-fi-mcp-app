@@ -31,14 +31,15 @@ export function readCoupons(answer: unknown): { coupons: Coupon[]; odd: number }
   const coupons = new Map<string, Coupon>();
   let odd = 0;
   for (const section of sections) {
-    const list = isObject(section) ? section["promotions"] : undefined;
+    const list = isObject(section) ? (section["promotions"] ?? []) : undefined;
     if (!Array.isArray(list)) {
       odd++;
       continue;
     }
     for (const p of list) {
       const [id, title] = [text(isObject(p) ? p["id"] : undefined), text(isObject(p) ? p["title"] : undefined)];
-      if (!isObject(p) || !id || !title) {
+      // Without a word about it, "not active" would be a guess
+      if (!isObject(p) || !id || !title || typeof p["isActivated"] !== "boolean") {
         odd++;
         continue;
       }
@@ -50,7 +51,7 @@ export function readCoupons(answer: unknown): { coupons: Coupon[]; odd: number }
         starts: localTime(part(p, "validity")["start"]),
         ends: localTime(part(p, "validity")["end"]),
         where: WHERE[String(isObject(section) ? section["name"] : "")],
-        active: p["isActivated"] === true,
+        active: p["isActivated"],
         ...(p["isRedeemed"] === true && { redeemed: true }),
         codes: [...new Set([id, ...(promotion ? [promotion] : [])].map(promotionCode))],
       });
