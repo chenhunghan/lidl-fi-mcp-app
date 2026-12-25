@@ -173,6 +173,29 @@ Basis: the receipts. They don't say which discount line belongs to which name, s
   });
 });
 
+describe("receipts that weren't understood", () => {
+  const LINES = ["lidl_products", "lidl_coupon_history", "lidl_price_history"];
+  const about = { lidl_price_history: { product: "kahvi" } } as Record<string, Record<string, unknown>>;
+
+  test("are said in every answer from their lines, only when they're in its days", async () => {
+    const { fake, call } = await assistant();
+    const odd = [fake.visits[0]!.id, fake.visits[1]!.id];
+    fake.instead = (h) => (odd.some((id) => h.path.endsWith(id)) ? { body: JSON.stringify({ receipt: "KAHVI 5,99" }) } : undefined);
+    for (const tool of LINES) {
+      expect(await call(tool, about[tool])).toMatch(/\n2 receipts weren't understood, so what was on them is missing here\.$/);
+      expect(await call(tool, { ...about[tool], to: "2025-12-16" })).toMatch(/\n1 receipt wasn't understood, so what was on it is missing here\.$/);
+      expect(await call(tool, { ...about[tool], from: "2025-12-19" })).not.toContain("understood");
+    }
+  });
+
+  test("and so are those that don't add up, but not a cent of rounding", async () => {
+    const { fake, call } = await assistant();
+    fake.visits[2]!.total = 700;
+    fake.visits[1]!.total = sumOf(fake.visits[1]!.list) - 1;
+    for (const tool of LINES) expect(await call(tool, about[tool])).toMatch(/\nOn 1 receipt the lines don't add up to the total, so something may be missing or wrong here\.$/);
+  });
+});
+
 describe("coupons that were used", () => {
   const cheese: Bought = { kind: "product", name: "Juusto", art: "1", price: 900 };
   const visit = (n: number, list: Bought[], used: Printed["used"], more: Partial<Printed> = {}): Printed => ({ id: `2300601${String(n).padStart(17, "0")}`, date: `2025-12-${10 + n}T12:00:00+00:00`, store: "FI0601", list, ...(used && { used }), ...more });

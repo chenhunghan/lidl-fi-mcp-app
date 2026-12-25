@@ -5,7 +5,7 @@ import packageJson from "../package.json" with { type: "json" };
 import { type Lidl, nobody, SignedOut, Unknown } from "./lidl/client.js";
 import { isRedeemed, readConditions } from "./lidl/coupons.js";
 import { storeKey } from "./receipt/source.js";
-import { couponHistory, couponLine, couponList, offerList, oneReceipt, priceHistory, products, receiptList, spending, type Visit, visitsOf } from "./reports.js";
+import { couponHistory, couponLine, couponList, offerList, oneReceipt, priceHistory, products, receiptList, spending, unclear, type Visit, visitsOf } from "./reports.js";
 import type { SeenCoupon, Store } from "./store.js";
 import type { Sync } from "./sync.js";
 import { Tell } from "./tell.js";
@@ -127,7 +127,7 @@ export function createServer({ store, lidl, sync, signIn }: Parts): McpServer {
     ({ from, to, search, sort, limit }) =>
       answer(async () => {
         await sync.contents(from, to);
-        return withNotes(products(visits(from, to), { search, sort, limit }, periodOf(from, to)), sync.missing([from, to]));
+        return withNotes(products(visits(from, to), { search, sort, limit }, periodOf(from, to)), [...unclear(visits(from, to)), ...sync.missing([from, to])]);
       }),
   );
 
@@ -142,7 +142,7 @@ export function createServer({ store, lidl, sync, signIn }: Parts): McpServer {
     ({ product, from, to, limit }) =>
       answer(async () => {
         await sync.contents(from, to);
-        return withNotes(priceHistory(visits(from, to), product, limit), sync.missing([from, to]));
+        return withNotes(priceHistory(visits(from, to), product, limit), [...unclear(visits(from, to)), ...sync.missing([from, to])]);
       }),
   );
 
@@ -158,7 +158,7 @@ export function createServer({ store, lidl, sync, signIn }: Parts): McpServer {
       answer(async () => {
         await sync.contents(from, to);
         const seen = store.coupons(sync.owner()).filter((c) => (!from || c.last >= from) && (!to || c.first <= to));
-        return withNotes(couponHistory(visits(from, to), seen, limit, periodOf(from, to)), sync.missing([from, to]));
+        return withNotes(couponHistory(visits(from, to), seen, limit, periodOf(from, to)), [...unclear(visits(from, to)), ...sync.missing([from, to])]);
       }),
   );
 

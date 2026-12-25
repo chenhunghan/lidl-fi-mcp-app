@@ -33,6 +33,17 @@ const NOT_ADDING_UP = (cents: number): string =>
     ? `The lines and the total differ by ${euros(Math.abs(cents))}, which may be cash rounding.`
     : `Warning: the lines don't add up to the total, ${euros(Math.abs(cents))} ${cents > 0 ? "is missing from them" : "too much"}. Something on this receipt was misread or not understood, so check it in the Lidl Plus app.`;
 
+/** What an answer from the lines of several receipts must say about those that weren't understood. */
+export function unclear(visits: Visit[]): string[] {
+  const unknown = visits.filter((v) => v.source && !v.receipt).length;
+  // Up to 2 cents may be cash rounding
+  const wrong = visits.filter((v) => Math.abs(v.receipt?.missing ?? 0) > 2).length;
+  return [
+    ...(unknown ? [unknown === 1 ? "1 receipt wasn't understood, so what was on it is missing here." : `${unknown} receipts weren't understood, so what was on them is missing here.`] : []),
+    ...(wrong ? [`On ${some(wrong, "receipt")} the lines don't add up to the total, so something may be missing or wrong here.`] : []),
+  ];
+}
+
 /** Question: which visits were there? */
 export function receiptList(visits: Visit[], limit: number, period: string): string {
   if (!visits.length) return `No receipts ${period}.`;
