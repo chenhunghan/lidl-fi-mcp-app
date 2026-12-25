@@ -174,6 +174,24 @@ describe("signing in with the person's own browser", () => {
     expect(await two.signIn.start()).toBe(url);
     expect(two.opened).toEqual([url]);
   });
+
+  test.each([
+    ["signs in there", true],
+    ["says no there", false],
+  ])("whoever waits for a page that another assistant has open hears when the person %s", async (_, yes) => {
+    const one = await person();
+    const two = await person({ folder: one.folder });
+    const url = await one.signIn.start();
+    await two.signIn.start();
+    let ended: boolean | undefined;
+    const waiting = two.signIn.ended().then((done) => (ended = done));
+    await new Promise((r) => setTimeout(r, 500));
+    expect(ended).toBeUndefined();
+    if (yes) one.lead(one.fake.signInAt(await one.atLidl(await one.see(url, "1 May it?", START))));
+    else await one.send(url, { choice: "no" });
+    expect(await waiting).toBe(yes);
+    expect(Boolean(two.store.account()?.refresh)).toBe(yes);
+  });
 });
 
 describe("finishing by hand, where the helper app isn't possible", () => {

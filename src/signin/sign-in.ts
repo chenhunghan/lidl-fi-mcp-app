@@ -75,12 +75,23 @@ export class SignIn implements WayIn {
   /** Waits until it has ended, one way or another. */
   async ended(): Promise<boolean> {
     const pending = this.pending;
+    if (!pending) return this.endedElsewhere();
     await this.watching;
-    if (pending?.outcome !== "done") return false;
+    if (pending.outcome !== "done") return false;
     // Its page must have loaded before the program ends
     for (const end = Date.now() + 5000; !pending.shown && Date.now() < end; ) await delay(50);
     await delay(300);
     return true;
+  }
+
+  /** The page is another assistant's, which lets go of its lock when that has ended. */
+  private async endedElsewhere(): Promise<boolean> {
+    const before = this.store.account()?.refresh;
+    let lock;
+    while (!(lock = tryLock(join(this.folder, "sign-in.lock")))) await delay(LOOK_MS);
+    lock.release();
+    const now = this.store.account()?.refresh;
+    return Boolean(now) && now !== before;
   }
 
   /** Ends one that's open, and takes the helper app away. */
