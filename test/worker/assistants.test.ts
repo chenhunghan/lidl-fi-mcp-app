@@ -148,7 +148,7 @@ describe("the same as on a person's own computer", () => {
     const out = async (client: typeof mine) => (await call(client, "lidl_sign_out")).replace(/on this (computer|server)/, "HERE");
     expect(await out(theirs)).toBe(await out(mine));
     expect(await call(theirs, "lidl_receipts")).toBe(await call(mine, "lidl_receipts"));
-    expect(await call(theirs, "lidl_sign_out", { delete_saved: true })).toBe("Signed out. The saved receipts and coupons are deleted too. Lidl itself isn't told.");
+    expect(await call(theirs, "lidl_sign_out", { delete_saved: true })).toBe("Nobody was signed in. The saved receipts and coupons are deleted.");
     expect(await call(theirs, "lidl_receipts")).toBe("Nobody is signed in to Lidl Plus on this server. If the person wants to sign in, use lidl_sign_in.");
   });
 

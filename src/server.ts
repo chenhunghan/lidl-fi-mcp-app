@@ -272,6 +272,7 @@ export function createServer({ store, lidl, sync, signIn }: Parts): McpServer {
         // Also when nobody is signed in yet: one may be on its way
         if (delete_saved) store.forgetAll();
         else store.signOut();
+        if (delete_saved && !known?.refresh) return "Nobody was signed in. The saved receipts and coupons are deleted.";
         if (!known) throw new SignedOut(nobody(here));
         return `Signed out. ${delete_saved ? "The saved receipts and coupons are deleted too." : `Saved receipts and coupons stay ${here}.`} Lidl itself isn't told.`;
       }),

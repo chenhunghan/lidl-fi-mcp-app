@@ -341,11 +341,18 @@ describe("signing out", () => {
     const asked = fake.heard.length;
     expect(await call("lidl_products", { search: "banaani" })).toMatch(/Banaani: 2×[^]*Signed out: this is only what was saved before/);
     expect(await call("lidl_coupons")).toMatch(/^ERROR Nobody is signed in/);
-    expect(await call("lidl_sign_out", { delete_saved: true })).toContain("deleted too");
+    expect(await call("lidl_sign_out", { delete_saved: true })).toBe("Nobody was signed in. The saved receipts and coupons are deleted.");
     expect(await call("lidl_products")).toMatch(/^ERROR Nobody is signed in/);
     expect(store.counts(OWNER).all).toBe(0);
     expect(onDisk(folder)).not.toMatch(/Banaani|Kahvi|refresh-/);
     expect(fake.heard).toHaveLength(asked);
+  });
+
+  test("says that both are gone, when someone was signed in", async () => {
+    const { store, call } = await assistant();
+    await call("lidl_products");
+    expect(await call("lidl_sign_out", { delete_saved: true })).toBe("Signed out. The saved receipts and coupons are deleted too. Lidl itself isn't told.");
+    expect(store.counts(OWNER).all).toBe(0);
   });
 
   test("also ends a sign-in that's on its way, when nobody is signed in yet", async () => {
@@ -358,7 +365,7 @@ describe("signing out", () => {
       const go = fake.hold(/connect\/token/);
       const finishing = fetch(url.replace("/start?", "/by-hand?"), { method: "POST", headers: { Origin: new URL(url).origin }, body: new URLSearchParams({ address }) });
       await until("Lidl to be asked", () => fake.heard.length);
-      expect(await call("lidl_sign_out", { delete_saved })).toMatch(/^ERROR Nobody is signed in/);
+      expect(await call("lidl_sign_out", { delete_saved })).toMatch(delete_saved ? /^Nobody was signed in\. The saved receipts and coupons are deleted\.$/ : /^ERROR Nobody is signed in/);
       go();
       await finishing;
       expect(store.account()).toBeUndefined();
