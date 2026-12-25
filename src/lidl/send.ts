@@ -18,3 +18,6 @@ export class NoAnswer extends Error {
 
 export const ANSWER_MS = 30_000;
 export const MOST_BYTES = 8 * 1024 * 1024;
+
+/** A no is one as soon as it begins, also when the rest is lost: Lidl mustn't be asked again in spite of it. */
+export const isNo = (status: number): boolean => status === 403 || status === 429;
