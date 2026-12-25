@@ -114,6 +114,17 @@ describe("getting the receipts", () => {
     expect(fake.asked(/v2\/FI\/tickets/)).toHaveLength(4);
   });
 
+  test("someone without receipts gets no warning, and then their first one", async () => {
+    const { fake, store, make } = await syncing({ freshMs: 0, gapMs: 60_000 });
+    const [first] = fake.visits.splice(0);
+    for (const count of [0, 1]) {
+      fake.visits = [first!].slice(0, count);
+      const sync = make();
+      await sync.list();
+      expect([sync.missing(), store.counts(OWNER).all]).toEqual([[], count]);
+    }
+  });
+
   test("goes on where it stopped", async () => {
     const { fake, store, make } = await syncing();
     fake.visits = longHistory(12, 2);
@@ -457,6 +468,25 @@ describe("when something is wrong", () => {
     await sync.list();
     expect(store.counts(OWNER).all).toBe(1);
     expect(sync.missing()).toContain("1 entries in Lidl's list weren't understood and are left out.");
+  });
+
+  test("odd rows are counted also after the first reading, each once, until they're understood", async () => {
+    const { fake, make } = await syncing({ freshMs: 0, gapMs: 60_000 });
+    const row = (id: string, more = {}) => ({ id, date: "2025-12-19T10:00:00Z", totalAmount: 1, ...more });
+    let rows: unknown[] = [row("a")];
+    fake.instead = (h) => (h.path === "/api/v2/FI/tickets" ? { body: JSON.stringify({ tickets: rows, totalCount: rows.length, size: 25 }) } : undefined);
+    const said = async () => {
+      const sync = make();
+      await sync.list();
+      return sync.missing().join();
+    };
+    expect(await said()).toBe("");
+    rows = [row("c", { totalAmount: null }), row("b", { date: "today" }), ...rows];
+    for (let i = 0; i < 2; i++) expect(await said()).toBe("2 entries in Lidl's list weren't understood and are left out.");
+    rows = [{ total: 1 }, row("d"), row("c"), ...rows.slice(1)];
+    expect(await said()).toBe("2 entries in Lidl's list weren't understood and are left out.");
+    rows = rows.slice(1).map((r) => ({ ...(r as object), date: "2025-12-19T10:00:00Z" }));
+    expect(await said()).toBe("1 entries in Lidl's list weren't understood and are left out.");
   });
 
   test("an interface without pages, or without counts, ends too", async () => {

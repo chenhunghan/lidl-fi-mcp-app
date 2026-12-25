@@ -8,7 +8,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import type { Lidl } from "./lidl/client.js";
 import { Already, nobody, SignedOut } from "./lidl/client.js";
 import { type Offer, readCoupons, readHomeStore, readOffers } from "./lidl/coupons.js";
-import { printedTime, sourceOf, storeOf, summaryOf, timeOf } from "./receipt/source.js";
+import { printedTime, rowId, sourceOf, storeOf, summaryOf, timeOf } from "./receipt/source.js";
 import type { Coupon, Saved, Store } from "./store.js";
 import { Tell, Unexpected } from "./tell.js";
 import { today } from "./units.js";
@@ -152,7 +152,7 @@ export class Sync {
       }
       if (given) said.push(`${given} of these receipts couldn't be read from Lidl.`);
     }
-    const odd = Number(this.store.note("odd") ?? 0);
+    const odd = this.store.leftOut(owner);
     if (odd) said.push(`${odd} entries in Lidl's list weren't understood and are left out.`);
     return said;
   }
@@ -204,7 +204,7 @@ export class Sync {
     // Newer receipts only move the others to later pages, so no older one is missed by going on where the last run stopped
     let top = this.store.note("listTop");
     const from = top === undefined ? 1 : Number(this.store.note("listPage") ?? 1);
-    let [odd, before, begun] = [Number((from > 1 && this.store.note("odd")) || 0), "", 0];
+    let [before, begun] = ["", 0];
     for (let page = from; page < from + (this.runs?.pages ?? MOST_PAGES) && this.canAsk(owner); page++) {
       const answer = (await this.lidl.tickets(page)) as { tickets?: unknown; totalCount?: unknown; size?: unknown } | null;
       if (page === 1) begun = Date.now();
@@ -212,24 +212,20 @@ export class Sync {
       if (!Array.isArray(rows)) throw new Unexpected("a list of receipts without receipts");
       const found = rows.flatMap((row) => summaryOf(row) ?? []);
       if (rows.length && !found.length) throw new Unexpected("receipts without an id, date or total");
-      odd += rows.length - found.length;
       if (!this.canAsk(owner)) return;
-      this.store.addReceipts(owner, found);
+      this.store.addReceipts(owner, found, rows.filter((row) => !summaryOf(row)).map(rowId));
       const first = found[0]?.id ?? "";
       top ??= first;
       // The same page again: this interface doesn't have pages
       const last = rows.length === 0 || first === before || (Number(answer?.totalCount) >= 0 && Number(answer?.size) > 0 && page * Number(answer?.size) >= Number(answer?.totalCount));
       before = first;
-      const known = found.some((r) => r.id === listed);
-      if (!last && !known) {
+      if (!last && !found.some((r) => r.id === listed)) {
         if (this.runs) {
-          this.store.setNote("odd", odd || undefined);
           this.store.setNote("listTop", top);
           this.store.setNote("listPage", page + 1);
         }
         continue;
       }
-      if (!known) this.store.setNote("odd", odd || undefined);
       this.store.setNote("listed", top);
       this.store.setNote("listTop", undefined);
       this.store.setNote("listPage", undefined);

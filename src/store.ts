@@ -61,6 +61,7 @@ export class Store {
     db.run("CREATE TABLE IF NOT EXISTS requests (at INTEGER NOT NULL)");
     db.run(`CREATE TABLE IF NOT EXISTS receipts (n INTEGER PRIMARY KEY, owner TEXT NOT NULL, id TEXT NOT NULL, at TEXT NOT NULL, total INTEGER NOT NULL, store TEXT NOT NULL,
           coupons INTEGER, source TEXT, tries INTEGER NOT NULL DEFAULT 0, tried INTEGER NOT NULL DEFAULT 0, UNIQUE (owner, id))`);
+    db.run("CREATE TABLE IF NOT EXISTS odd (owner TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY (owner, id)) WITHOUT ROWID");
     db.run("CREATE TABLE IF NOT EXISTS stores (code TEXT PRIMARY KEY, name TEXT NOT NULL) WITHOUT ROWID");
     db.run("CREATE TABLE IF NOT EXISTS coupons (n INTEGER PRIMARY KEY, owner TEXT NOT NULL, id TEXT NOT NULL, coupon TEXT NOT NULL, first TEXT NOT NULL, last TEXT NOT NULL, active INTEGER NOT NULL, UNIQUE (owner, id))");
     this.whole(() => this.correct());
@@ -136,7 +137,7 @@ export class Store {
   /** Everything about the person. The pause and the counted requests stay, so this can't be a way around them. */
   forgetAll(): void {
     this.whole(() => {
-      for (const table of ["account", "receipts", "coupons", "stores"]) this.run(`DELETE FROM ${table}`);
+      for (const table of ["account", "receipts", "odd", "coupons", "stores"]) this.run(`DELETE FROM ${table}`);
       this.run("DELETE FROM notes WHERE key NOT IN ('paused', 'refusals', 'asked')");
     });
     this.db.scrub();
@@ -172,12 +173,17 @@ export class Store {
     return this.account()?.owner === owner;
   }
 
-  /** Adds those of a page of Lidl's list that are new here. */
-  addReceipts(owner: string, found: Pick<Saved, "id" | "at" | "total" | "store" | "coupons">[]): void {
+  /** Adds those of a page of Lidl's list that are new here. `odd`: ids of those that weren't understood. */
+  addReceipts(owner: string, found: Pick<Saved, "id" | "at" | "total" | "store" | "coupons">[], odd: string[] = []): void {
     this.whole(() => {
       if (!this.owns(owner)) return;
       for (const r of found) this.run("INSERT OR IGNORE INTO receipts (owner, id, at, total, store, coupons) VALUES (?, ?, ?, ?, ?, ?)", owner, r.id, r.at, r.total, r.store, r.coupons);
+      for (const id of odd) this.run("INSERT OR IGNORE INTO odd VALUES (?, ?)", owner, id);
     });
+  }
+  /** How many of Lidl's list aren't here because they weren't understood. One that was, on another day, is a receipt. */
+  leftOut(owner: string): number {
+    return Number(this.all("SELECT count(*) AS n FROM odd WHERE owner = ? AND id NOT IN (SELECT id FROM receipts WHERE owner = ?)", owner, owner)[0]?.["n"]);
   }
   /**
    * The next receipt to fetch: first those of the days someone asks about, then
