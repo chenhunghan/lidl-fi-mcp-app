@@ -58,6 +58,7 @@ On Cloudflare (`src/worker`):
 - Money in cents, amounts in thousandths, times in Finland.
 - Answers are short: totals and top lines, a limit, and what was left out. `test/tools.test.ts` measures them with two years of receipts.
 - Tests stay on this computer (`test/support/offline.mjs` for Node.js, `--host-resolver-rules` for the browser, whose routes don't stop redirects), and wait for a result, not for a time. They never claim `com.lidlplus.app`: the helpers' tests use schemes of their own.
+- The server has no schedule and no keep-alive: in the background it only finishes what a question began. A call from an assistant, also from a routine, is the person's use. The texts for assistants tell them to be proactive. They may read without asking first, tell and suggest: a coupon is changed only with the person's wish, which can be a standing one.
 - Each rule has a test that fails without it.
 - Pages: one question, few words, Finnish and English, WCAG 2.2 AA.
 - A pressed button says that its answer is on its way (`BUSY_SCRIPT` in `src/html.ts`, on every page with a form). One that waits for Lidl has words of its own: `takesLong`. Every form must work without the script.

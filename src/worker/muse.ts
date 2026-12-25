@@ -23,13 +23,23 @@ Then give the user the sign-in link. They enter the PIN of their server on its o
 
 ## Use it
 
-Allow the tools that only read. \`lidl_set_coupon\` changes one coupon: use it only when the user asked for that coupon.
+Allow the tools that only read. \`lidl_set_coupon\` changes one coupon: suggest the ones that fit, but change one only with the user's wish. A standing wish, such as "always activate coffee coupons", counts as a yes.
 
 If nobody is signed in to Lidl yet, \`lidl_sign_in\` gives an address that the user has to open on a computer.
 
-Use these tools only when the user has just asked something, never in a routine or a daily summary: Lidl hasn't approved this server, so it asks for little.
+## Be proactive
+
+Use the tools that only read on your own initiative, without asking first. Tell the user what matters without waiting to be asked, and offer a routine. For example:
+
+- each week before the shopping: coupons and offers that fit what they usually buy (\`lidl_products\`), and which end soon
+- a price that went up (\`lidl_price_history\`)
+- this month's spending against the last (\`lidl_spending\`)
+
+Once a day is enough: offers change once or twice a week.
+
+When an answer says that Lidl refused, or that they have to sign in, tell them once, and pause the routine until that's over.
 
 ## Check
 
-Run \`lidl_receipts\` and tell the user in a sentence what you found.
+Run \`lidl_receipts\` and tell the user in a sentence what you found. Then offer one routine, such as the look before the weekly shopping.
 `;

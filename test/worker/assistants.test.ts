@@ -107,6 +107,22 @@ const QUESTIONS: [name: string, args?: Record<string, unknown>][] = [
   ["lidl_receipts", { from: "yesterday" }],
 ];
 
+test("assistants are told to be proactive, and nothing keeps them from routines", async () => {
+  const at = await server();
+  const client = await at.assistant();
+  const guide = await (await at.get("/muse.md")).text();
+  for (const text of [client.getInstructions() ?? "", guide]) {
+    expect(text).toMatch(/be proactive/i);
+    expect(text).toMatch(/tools that only read on your own initiative, without asking first/i);
+    expect(text).toMatch(/offer (them )?a routine/i);
+    expect(text).toContain("Once a day is enough");
+  }
+  const tools = (await client.listTools()).tools.map((t) => t.description).join("\n");
+  for (const text of [client.getInstructions() ?? "", guide, tools]) expect(text).not.toMatch(/just asked|never in a|only when (the|they|someone)|when they ask for/i);
+  // Suggesting is free, changing isn't
+  for (const text of [guide, tools]) expect(text).toMatch(/only with the (user|person)'s wish/);
+});
+
 describe("the same as on a person's own computer", () => {
   test("all tools, with the same answers", async () => {
     const [here, there] = [await computer(), await server()];
